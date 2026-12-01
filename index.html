@@ -1,0 +1,1146 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Guetzli-Picker</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: HMI-artige Bedienstation – 3D-Bühne links, Bedien- und Messpanel rechts (auf dem Handy darunter) */
+:root {
+  --bg: #eceff3;
+  --panel: #ffffff;
+  --ink: #18202c;
+  --muted: #5a6474;
+  --line: #d4d9e1;
+  --accent: #c41f30;
+  --ok: #1d7f48;
+  --warn: #a8670f;
+  --stage: #dde2e8;
+  --floor: #c9cfd7;
+  --chip: #f3f5f8;
+  --util: #2c6fbb;
+  --font-display: "IBM Plex Sans Condensed", "Arial Narrow", Arial, sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", Consolas, "Courier New", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11151b; --panel: #191f28; --ink: #e5e9ef; --muted: #97a1b1; --line: #2a323e;
+    --accent: #ff5c66; --ok: #4cc38a; --warn: #e3a640; --stage: #1b222b; --floor: #262e39; --chip: #212833; --util: #6aa8f0;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11151b; --panel: #191f28; --ink: #e5e9ef; --muted: #97a1b1; --line: #2a323e;
+  --accent: #ff5c66; --ok: #4cc38a; --warn: #e3a640; --stage: #1b222b; --floor: #262e39; --chip: #212833; --util: #6aa8f0;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 14px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 12px;
+  box-sizing: border-box;
+}
+.app { display: flex; flex-direction: column; gap: 12px; height: 100%; }
+header.top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
+h1 { font-family: var(--font-display); font-weight: 700; font-size: 1.6rem; margin: 0; letter-spacing: .01em; }
+h1 span { color: var(--accent); }
+.sub { color: var(--muted); margin: 0; }
+main.grid { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 12px; }
+.stage { position: relative; border-radius: 10px; overflow: hidden; background: var(--stage); border: 1px solid var(--line); min-height: 0; }
+.stage canvas { display: block; width: 100%; height: 100%; }
+.hud { position: absolute; display: flex; gap: 6px; flex-wrap: wrap; }
+.hud.tl { top: 10px; left: 10px; }
+.hud.tr { top: 10px; right: 10px; }
+.chip { background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 5px 9px; font-size: 12.5px; }
+.chip b { font-weight: 600; }
+.status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); margin-right: 6px; vertical-align: 1px; }
+.status-dot.wait { background: var(--warn); }
+button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+button:hover { border-color: var(--muted); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button[aria-pressed="true"] { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+button.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+.inset-label { position: absolute; left: 10px; font-size: 11.5px; font-family: var(--font-mono); color: #fff; background: rgba(0,0,0,.6); padding: 2px 6px; border-radius: 4px; pointer-events: none; }
+
+aside.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow-y: auto; min-height: 0; display: flex; flex-direction: column; }
+.block { padding: 14px 16px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
+.block:last-child { border-bottom: 0; }
+h2 { font-family: var(--font-display); font-size: .82rem; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; }
+.slider { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; }
+.slider label { font-size: 13px; }
+.slider output { font-family: var(--font-mono); font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--ink); }
+.slider input { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); margin: 0; }
+.slider small { grid-column: 1 / -1; color: var(--muted); font-size: 11.5px; }
+
+.oz { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
+.oz div { background: var(--chip); border: 1px solid var(--line); border-radius: 8px; padding: 8px; text-align: center; }
+.oz strong { display: block; font-family: var(--font-display); font-size: 1.35rem; font-weight: 700; }
+.oz span { font-size: 11.5px; color: var(--muted); }
+.oz .arrow { background: none; border: 0; padding: 0; font-size: 1.2rem; color: var(--accent); }
+
+.kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.kpi { background: var(--chip); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.kpi .v { font-family: var(--font-mono); font-size: 1.2rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+.kpi .l { font-size: 11.5px; color: var(--muted); }
+.kpi.bad .v { color: var(--accent); }
+.kpi.good .v { color: var(--ok); }
+
+table.axes { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+table.axes td { padding: 3px 0; border-bottom: 1px dashed var(--line); }
+table.axes td:last-child { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+table.axes tr:last-child td { border-bottom: 0; }
+.muted { color: var(--muted); font-size: 12px; line-height: 1.45; margin: 0; }
+
+ol.log { list-style: none; margin: 0; padding: 0; font-family: var(--font-mono); font-size: 11.5px; display: flex; flex-direction: column; gap: 3px; min-height: 120px; }
+ol.log li { padding: 3px 6px; border-radius: 4px; background: var(--chip); border-left: 3px solid var(--ok); font-variant-numeric: tabular-nums; }
+ol.log li.bad { border-left-color: var(--accent); }
+
+.toggles { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; }
+.toggles label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.toggles input { accent-color: var(--accent); }
+.toggles select { font: inherit; font-size: 13px; color: var(--ink); background: var(--chip); border: 1px solid var(--line); border-radius: 6px; padding: 2px 6px; }
+.sliders { display: flex; flex-direction: column; gap: 12px; }
+.verdict { border-radius: 8px; padding: 8px 10px; font-size: 13px; border: 1px solid var(--line); background: var(--chip); border-left: 4px solid var(--muted); }
+.verdict.good { border-left-color: var(--ok); }
+.verdict.warn { border-left-color: var(--warn); }
+.verdict.bad { border-left-color: var(--accent); }
+.verdict b { font-weight: 600; }
+.sw-man { border-top: 2.5px solid var(--accent); }
+.sw-rob { border-top: 2.5px dashed var(--util); }
+.sw-target { border-top: 8px solid var(--ok); opacity: .3; }
+.costbar { display: flex; height: 14px; border-radius: 4px; overflow: hidden; border: 1px solid var(--line); }
+.costbar span { display: block; height: 100%; }
+.costlist { list-style: none; margin: 6px 0 0; padding: 0; display: grid; grid-template-columns: 1fr; gap: 2px; font-size: 11.5px; }
+.costlist li { display: grid; grid-template-columns: 10px 1fr auto auto; gap: 6px; align-items: center; }
+.costlist i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.costlist .n { font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--muted); }
+.key { display: inline-block; width: 14px; height: 0; margin-right: 5px; vertical-align: 3px; border-top: 3px solid #22c55e; }
+.key-aim { border-top: 2px dashed #ff7a1a; margin-left: 4px; }
+canvas.chart { width: 100%; height: 150px; display: block; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11.5px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { display: inline-block; width: 16px; height: 0; border-top: 2.5px solid var(--ok); }
+.sw-supply { border-top: 2px dashed var(--muted); }
+.sw-util { border-top: 6px solid var(--util); opacity: .55; }
+
+@media (max-width: 860px) {
+  .app { height: auto; }
+  main.grid { grid-template-columns: minmax(0, 1fr); }
+  .stage { height: 58vh; min-height: 320px; }
+  aside.panel { overflow: visible; }
+}
+</style>
+
+<div class="app">
+  <header class="top">
+    <h1>Guetzli-<span>Picker</span></h1>
+    <p class="sub">Delta-Roboter sortiert Choco Petit Beurre lagerichtig in Blister · OZ 2/1 → 3/3</p>
+  </header>
+  <main class="grid">
+    <section class="stage" id="stage" aria-label="3D-Simulation der Roboterzelle">
+      <canvas id="c"></canvas>
+      <div class="hud tl"><span class="chip"><span class="status-dot" id="dot"></span><b id="status">Startet …</b></span></div>
+      <div class="hud tr" role="group" aria-label="Ansicht">
+        <button id="v-persp" aria-pressed="true">Perspektive</button>
+        <button id="v-top" aria-pressed="false">Draufsicht</button>
+        <button id="v-front" aria-pressed="false">Front</button>
+      </div>
+      <span class="inset-label" id="insetLabel">Kamerabild (Bildverarbeitung)</span>
+    </section>
+
+    <aside class="panel">
+      <section class="block">
+        <h2>Steuerung</h2>
+        <div class="row">
+          <button class="primary" id="play">Pause</button>
+          <button id="reset">Neu starten</button>
+        </div>
+        <div id="sliders"></div>
+        <div class="toggles">
+          <label>TCP-Bahn <select id="t-trail"><option value="0">aus</option><option value="1" selected>nur aktueller Zyklus</option><option value="3">letzte 3 Zyklen</option></select></label>
+          <label><input type="checkbox" id="t-follow" checked> Bahn läuft mit dem Band</label>
+          <label><input type="checkbox" id="t-labels" checked> Beschriftungen</label>
+        </div>
+        <p class="muted"><span class="key key-sync"></span>Grün: Roboter fährt synchron mit dem Band (Greifen, Ablegen). <span class="key key-aim"></span>Gestrichelt: Ziellinie zum bewegten Treffpunkt. Ohne «Bahn läuft mit dem Band» bleibt die Spur in Hallenkoordinaten liegen.</p>
+      </section>
+
+      <section class="block">
+        <h2>Ordnungszustand OZ = OG/PG</h2>
+        <div class="oz">
+          <div><strong>2/1</strong><span>Band 1: flach, Schoggi oben, x/y/φ zufällig</span></div>
+          <div class="arrow" aria-hidden="true">→</div>
+          <div><strong>3/3</strong><span>Blister: Lage und «Wernli»-Richtung fix</span></div>
+        </div>
+      </section>
+
+      <section class="block">
+        <h2>Leistung</h2>
+        <div class="kpis">
+          <div class="kpi good"><div class="v" id="k-rate">0</div><div class="l">Picks / min</div></div>
+          <div class="kpi"><div class="v" id="k-placed">0</div><div class="l">Guetzli abgelegt</div></div>
+          <div class="kpi good"><div class="v" id="k-full">0</div><div class="l">Blister voll (8 Stk.)</div></div>
+          <div class="kpi bad"><div class="v" id="k-part">0</div><div class="l">Blister unvollständig</div></div>
+          <div class="kpi"><div class="v" id="k-broken">0</div><div class="l">Ausschuss (Bruch)</div></div>
+          <div class="kpi bad"><div class="v" id="k-missed">0</div><div class="l">Verpasst (intakt)</div></div>
+        </div>
+      </section>
+
+      <section class="block">
+        <h2>Verlauf · letzte 2 Minuten</h2>
+        <canvas id="chart" class="chart" aria-label="Diagramm Picks pro Minute und Zufuhr"></canvas>
+        <div class="legend">
+          <span><i class="sw sw-pick"></i>Picks/min</span>
+          <span><i class="sw sw-supply"></i>Zufuhr intakt</span>
+          <span><i class="sw sw-util"></i>Auslastung Roboter (%)</span>
+        </div>
+      </section>
+
+      <section class="block" id="eco">
+        <h2>Wirtschaftlichkeit · Roboter vs. Handarbeit</h2>
+        <div class="verdict" id="e-verdict">–</div>
+        <div class="kpis">
+          <div class="kpi"><div class="v" id="e-payback">–</div><div class="l">Amortisationszeit</div></div>
+          <div class="kpi good"><div class="v" id="e-save">–</div><div class="l">Einsparung pro Jahr</div></div>
+          <div class="kpi"><div class="v" id="e-cpb-r">–</div><div class="l">Kosten / Blister Roboter</div></div>
+          <div class="kpi"><div class="v" id="e-cpb-m">–</div><div class="l">Kosten / Blister Hand</div></div>
+          <div class="kpi"><div class="v" id="e-persons">–</div><div class="l">Personen pro Schicht ersetzt</div></div>
+          <div class="kpi"><div class="v" id="e-out">–</div><div class="l">Blister pro Jahr</div></div>
+        </div>
+        <canvas id="ecoChart" class="chart" aria-label="Kumulierte Kosten Roboter und Handarbeit über die Nutzungsdauer"></canvas>
+        <div class="legend">
+          <span><i class="sw sw-man"></i>Handarbeit (kumuliert)</span>
+          <span><i class="sw sw-rob"></i>Roboterzelle (kumuliert)</span>
+          <span><i class="sw sw-target"></i>Ziel 2–3 Jahre</span>
+        </div>
+        <div>
+          <div class="costbar" id="costbar" aria-label="Kostenaufteilung der Investition"></div>
+          <ul class="costlist" id="costlist"></ul>
+        </div>
+        <p class="muted" id="e-rate"></p>
+        <div id="ecoSliders" class="sliders"></div>
+        <p class="muted">Statische Amortisationsrechnung: Investition ÷ jährliche Einsparung. Die Ausbringung kommt live aus der Simulation; von Hand wird dieselbe Menge mit ganzen Personen pro Schicht erreicht. Alle Kostenwerte sind Beispielannahmen zum Anpassen.</p>
+      </section>
+
+      <section class="block">
+        <h2>Achsen · Rückwärtstransformation</h2>
+        <table class="axes">
+          <tr><td>θ1 Oberarm A1</td><td id="a1">–</td></tr>
+          <tr><td>θ2 Oberarm A2</td><td id="a2">–</td></tr>
+          <tr><td>θ3 Oberarm A3</td><td id="a3">–</td></tr>
+          <tr><td>θ4 Drehachse (φ)</td><td id="a4">–</td></tr>
+          <tr><td>Schwenkmodul</td><td id="a5">–</td></tr>
+          <tr><td>TCP x / y / z</td><td id="tcp">–</td></tr>
+          <tr><td>Vakuum</td><td id="vac">aus</td></tr>
+        </table>
+        <p class="muted">Aus der gewünschten TCP-Lage berechnet die Steuerung jeden Frame die drei Oberarmwinkel (geschlossene Lösung der Parallelkinematik). Die Drehachse richtet «Wernli» aus, das Schwenkmodul kippt zum schrägen Ablegen.</p>
+      </section>
+
+      <section class="block">
+        <h2>Kamera-Log</h2>
+        <ol class="log" id="log"></ol>
+      </section>
+    </aside>
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(() => {
+'use strict';
+const V3 = THREE.Vector3;
+const DEG = Math.PI / 180;
+const wrap = a => { a = (a + Math.PI) % (2 * Math.PI); if (a < 0) a += 2 * Math.PI; return a - Math.PI; };
+const minJerk = u => u * u * u * (10 - 15 * u + 6 * u * u);
+const $ = id => document.getElementById(id);
+
+/* ---------------- Parameter ---------------- */
+const S = { running: true, speed: 1.3, supply: 55, v1: 0.06, v2: 0.028, broken: 0.05, tilt: 25, trail: 1, follow: true, labels: true };
+const BELT_Y = 0.76;               // Bandoberkante [m]
+const Z1 = -0.22, Z2 = 0.22;       // Bandmitten
+const CAM_X = -0.6;                // Kameralinie
+const COOKIE = { L: 0.065, W: 0.05, H: 0.0104 };
+const PSI_PLACE = Math.PI / 2;     // Sollorientierung im Blister («Wernli» immer gleich)
+const BLISTER_GAP = 0.26;
+// Delta-Geometrie
+const BASE = new V3(0, BELT_Y + 0.85, 0);
+const RB = 0.20, RF = 0.35, LF = 0.80, RE = 0.05;
+const ARM_PHI = [90, 210, 330].map(d => d * DEG);
+const MOUNT_A = 0.06, MOUNT_B = 0.075;   // Greifer: Drehachse→Schwenkgelenk, Schwenkgelenk→Saugfläche
+
+/* ---------------- Three Setup ---------------- */
+const canvas = $('c'), stageEl = $('stage');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.9;
+const scene = new THREE.Scene();
+// Umgebungslicht für Reflexe (kleine «Halle» mit Lichtbändern, vorgefiltert)
+{
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const env = new THREE.Scene();
+  env.add(new THREE.Mesh(new THREE.BoxGeometry(12, 6, 12), new THREE.MeshBasicMaterial({ color: 0x2a2f36, side: THREE.BackSide })));
+  const lamp = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 3, 3) });
+  for (const x of [-3, 0, 3]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 8), lamp); m.position.set(x, 2.9, 0); m.rotation.x = Math.PI / 2; env.add(m); }
+  const side = new THREE.Mesh(new THREE.PlaneGeometry(6, 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.7, 1.9) }));
+  side.position.set(0, 1, -5.9); env.add(side);
+  scene.environment = pmrem.fromScene(env, 0.04).texture;
+}
+const camera = new THREE.PerspectiveCamera(40, 1, 0.02, 30);
+const controls = new THREE.OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI * 0.495;
+
+const visionCam = new THREE.OrthographicCamera(-0.16, 0.16, 0.12, -0.12, 0.01, 1);
+visionCam.position.set(CAM_X, BELT_Y + 0.27, Z1);
+visionCam.up.set(0, 0, -1);
+visionCam.lookAt(CAM_X, 0, Z1);
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x6b7280, 0.35));
+const sun = new THREE.DirectionalLight(0xfff6ea, 1.1);
+sun.position.set(1.2, 3, 1.4);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -1.5, right: 1.5, top: 1.5, bottom: -1.5, near: 0.5, far: 6 });
+scene.add(sun);
+
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const floorMat = new THREE.MeshStandardMaterial({ roughness: 1 });
+function applyTheme() {
+  scene.background = new THREE.Color(css('--stage') || '#dde2e8');
+  floorMat.color = new THREE.Color(css('--floor') || '#c9cfd7');
+}
+applyTheme();
+try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme); } catch (e) {}
+new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+function canvasTex(w, h, draw, srgb = true) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); if (srgb) t.encoding = THREE.sRGBEncoding;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
+}
+function speckle(g, w, h, n, colors, rMax) {
+  for (let i = 0; i < n; i++) { g.fillStyle = colors[i % colors.length]; g.beginPath(); g.arc(Math.random() * w, Math.random() * h, Math.random() * rMax + 0.3, 0, 7); g.fill(); }
+}
+// Hallenboden: Epoxid mit Fugen alle 0.5 m
+const floorTex = canvasTex(512, 512, (g, w, h) => {
+  g.fillStyle = '#ececec'; g.fillRect(0, 0, w, h);
+  speckle(g, w, h, 2500, ['rgba(0,0,0,0.05)', 'rgba(255,255,255,0.35)'], 1.4);
+  g.fillStyle = 'rgba(0,0,0,0.13)'; g.fillRect(0, 0, w, 3); g.fillRect(0, 0, 3, h); g.fillRect(0, h / 2, w, 2); g.fillRect(w / 2, 0, 2, h);
+});
+floorTex.repeat.set(8, 8);
+floorMat.map = floorTex; floorMat.roughness = 0.7; floorMat.metalness = 0.05;
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), floorMat);
+floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+// Gelb-schwarze Sicherheitsmarkierung um die Roboterzelle
+{
+  const hz = canvasTex(256, 32, (g, w, h) => {
+    g.fillStyle = '#f2c230'; g.fillRect(0, 0, w, h); g.fillStyle = '#1d1d1d';
+    for (let x = -h; x < w + h; x += 32) { g.beginPath(); g.moveTo(x, h); g.lineTo(x + 16, h); g.lineTo(x + 16 + h, 0); g.lineTo(x + h, 0); g.closePath(); g.fill(); }
+  });
+  const strip = (len, x, z, rotY) => {
+    const t = hz.clone(); t.needsUpdate = true; t.repeat.set(len / 0.4, 1);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(len, 0.05), new THREE.MeshStandardMaterial({ map: t, roughness: 0.6 }));
+    m.rotation.set(-Math.PI / 2, 0, rotY); m.position.set(x, 0.001, z); m.receiveShadow = true; scene.add(m);
+  };
+  strip(2.6, 0.05, -0.75, 0); strip(2.6, 0.05, 0.75, 0); strip(1.55, -1.25, 0, Math.PI / 2); strip(1.55, 1.35, 0, Math.PI / 2);
+}
+
+const M = (color, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.55, metalness: 0.1 }, o));
+const steel = M(0xb8c0cc, { metalness: 0.6, roughness: 0.35 });
+const darkSteel = M(0x4a5260, { metalness: 0.5, roughness: 0.4 });
+const robotWhite = M(0xdfe3e9, { roughness: 0.35 });
+const robotBlue = M(0x2c6fbb, { roughness: 0.4 });
+function box(w, h, d, mat, x, y, z, parent = scene) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m;
+}
+const UP = new V3(0, 1, 0);
+const rodGeo = new THREE.CylinderGeometry(1, 1, 1, 12);
+function rod(r, mat) { const m = new THREE.Mesh(rodGeo, mat); m.scale.set(r, 1, r); m.castShadow = true; scene.add(m); return m; }
+const _d = new V3();
+function setRod(m, a, b) {
+  _d.subVectors(b, a); const len = _d.length();
+  m.position.copy(a).addScaledVector(_d, 0.5);
+  m.scale.y = len; m.quaternion.setFromUnitVectors(UP, _d.normalize());
+}
+function labelSprite(text, scale = 0.42) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 96;
+  const g = c.getContext('2d');
+  g.fillStyle = 'rgba(255,255,255,0.92)'; roundRect(g, 4, 8, 504, 80, 18); g.fill();
+  g.fillStyle = '#18202c'; g.font = '600 40px "IBM Plex Sans Condensed", Arial, sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 256, 50);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false }));
+  s.scale.set(scale, scale * 96 / 512, 1); s.renderOrder = 10; scene.add(s); return s;
+}
+function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+
+/* ---------------- Förderbänder ---------------- */
+// Bandgewebe (PU, fein strukturiert, Stossnaht)
+function beltTexture() {
+  const t = canvasTex(256, 128, (g, w, h) => {
+    g.fillStyle = '#353b44'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = 'rgba(255,255,255,0.05)'; g.lineWidth = 1;
+    for (let i = -h; i < w; i += 5) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + h, h); g.stroke(); }
+    g.strokeStyle = 'rgba(0,0,0,0.25)';
+    for (let i = 0; i < w + h; i += 5) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i - h, h); g.stroke(); }
+    speckle(g, w, h, 300, ['rgba(255,255,255,0.05)'], 0.8);
+  });
+  t.repeat.set(20, 1); return t;
+}
+const belts = [];
+function conveyor(z) {
+  const tex = beltTexture();
+  const belt = box(2.0, 0.03, 0.24, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 }), -0.05, BELT_Y - 0.015, z);
+  for (const x of [-1.05, 0.95]) {
+    const r = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.25, 24), steel);
+    r.rotation.x = Math.PI / 2; r.position.set(x, BELT_Y - 0.016, z); r.castShadow = true; scene.add(r);
+  }
+  box(2.0, 0.05, 0.015, steel, -0.05, BELT_Y - 0.01, z - 0.128);
+  box(2.0, 0.05, 0.015, steel, -0.05, BELT_Y - 0.01, z + 0.128);
+  for (const x of [-1.0, 0.0, 0.9]) for (const dz of [-0.11, 0.11]) box(0.04, BELT_Y - 0.03, 0.04, darkSteel, x, (BELT_Y - 0.03) / 2, z + dz);
+  belts.push(tex); return belt;
+}
+conveyor(Z1); conveyor(Z2);
+// Ausschussbehälter
+const BIN_X = 1.08, BIN_FLOOR = 0.36;
+box(0.22, 0.02, 0.28, darkSteel, BIN_X, BIN_FLOOR - 0.01, Z1);
+box(0.22, 0.24, 0.01, M(0xc41f30), BIN_X, BIN_FLOOR + 0.11, Z1 - 0.14);
+box(0.22, 0.24, 0.01, M(0xc41f30), BIN_X, BIN_FLOOR + 0.11, Z1 + 0.14);
+box(0.01, 0.24, 0.28, M(0xc41f30), BIN_X + 0.11, BIN_FLOOR + 0.11, Z1);
+box(0.01, 0.24, 0.28, M(0xc41f30), BIN_X - 0.11, BIN_FLOOR + 0.11, Z1);
+box(0.04, BIN_FLOOR - 0.02, 0.04, darkSteel, BIN_X, (BIN_FLOOR - 0.02) / 2, Z1);
+
+// Gestell des Roboters
+for (const x of [-0.6, 0.6]) for (const z of [-0.5, 0.5]) box(0.035, BASE.y + 0.14, 0.035, steel, x, (BASE.y + 0.14) / 2, z);
+for (const z of [-0.5, 0.5]) box(1.235, 0.04, 0.04, steel, 0, BASE.y + 0.14, z);
+for (const x of [-0.6, 0.6]) box(0.04, 0.04, 1.035, steel, x, BASE.y + 0.14, 0);
+box(0.08, 0.04, 1.05, steel, 0, BASE.y + 0.14, 0);
+const basePlate = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.05, 6), robotWhite);
+basePlate.position.set(0, BASE.y + 0.07, 0); basePlate.castShadow = true; scene.add(basePlate);
+
+// Kamera + Sichtfeld + Scanlinie
+box(0.09, 0.05, 0.07, M(0x22272f), CAM_X, BELT_Y + 0.32, Z1);
+box(0.02, 0.36, 0.02, steel, CAM_X, BELT_Y + 0.5, Z1 - 0.15);
+box(0.02, 0.02, 0.15, steel, CAM_X, BELT_Y + 0.33, Z1 - 0.075);
+const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.02, 16), M(0x6fb7ff, { emissive: 0x1d5f99, emissiveIntensity: 0.6 }));
+lens.position.set(CAM_X, BELT_Y + 0.29, Z1); scene.add(lens);
+const fov = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.2, 0.28, 4, 1, true),
+  new THREE.MeshBasicMaterial({ color: 0x6fb7ff, transparent: true, opacity: 0.1, side: THREE.DoubleSide, depthWrite: false }));
+fov.rotation.y = Math.PI / 4; fov.scale.set(0.85, 1, 0.65); fov.position.set(CAM_X, BELT_Y + 0.15, Z1); scene.add(fov);
+const scan = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.001, 0.24), new THREE.MeshBasicMaterial({ color: 0xff3344 }));
+scan.position.set(CAM_X, BELT_Y + 0.001, Z1); scene.add(scan);
+
+// Arbeitsraum-Ring
+{
+  const pts = []; for (let i = 0; i <= 96; i++) { const a = i / 96 * Math.PI * 2; pts.push(new V3(Math.cos(a) * 0.45, BELT_Y + 0.002, Math.sin(a) * 0.45)); }
+  const ring = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineDashedMaterial({ color: 0x2c6fbb, dashSize: 0.03, gapSize: 0.02 }));
+  ring.computeLineDistances(); scene.add(ring);
+}
+const lb1 = labelSprite('Band 1 · Guetzli · OZ 2/1'); lb1.position.set(-0.9, BELT_Y + 0.12, Z1 - 0.1);
+const lb2 = labelSprite('Band 2 · Blister · OZ 3/3'); lb2.position.set(-0.9, BELT_Y + 0.12, Z2 + 0.1);
+const lb3 = labelSprite('Kamera', 0.22); lb3.position.set(CAM_X, BELT_Y + 0.4, Z1 + 0.02);
+const lb4 = labelSprite('Ausschuss', 0.26); lb4.position.set(BIN_X, BIN_FLOOR + 0.3, Z1);
+
+/* ---------------- Guetzli ---------------- */
+// Schokoladentafel (Milchschokolade): erhöhter Rahmen, glatte Fläche, Mittelfeld mit gestepptem Rand und Schriftzug.
+// Farbe und Relief (Bump) entstehen aus derselben Zeichnung.
+function drawChocoTop(g, w, h, bump) {
+  const C = bump
+    ? { base: '#808080', frame: '#d4d4d4', frameIn: '#5c5c5c', plate: '#6a6a6a', stitch: '#c8c8c8', text: '#e8e8e8' }
+    : { base: '#8a5733', frame: '#9a6640', frameIn: '#744628', plate: '#83522f', stitch: '#a06c45', text: '#a5714a' };
+  g.fillStyle = C.base; g.fillRect(0, 0, w, h);
+  // äusserer, erhöhter Rahmen mit Schattenkante nach innen
+  g.strokeStyle = C.frame; g.lineWidth = 22; roundRect(g, 12, 12, w - 24, h - 24, 20); g.stroke();
+  g.strokeStyle = C.frameIn; g.lineWidth = 3; roundRect(g, 25, 25, w - 50, h - 50, 12); g.stroke();
+  // Mittelfeld (leicht vertieft) mit Steppnaht
+  const px = w * 0.19, py = h * 0.27, pw = w * 0.62, ph = h * 0.46;
+  g.fillStyle = C.plate; g.fillRect(px, py, pw, ph);
+  g.strokeStyle = C.frameIn; g.lineWidth = 3; g.strokeRect(px, py, pw, ph);
+  g.fillStyle = C.stitch;
+  const dots = (x0, y0, x1, y1) => { const n = Math.round(Math.hypot(x1 - x0, y1 - y0) / 13); for (let i = 0; i <= n; i++) g.fillRect(x0 + (x1 - x0) * i / n - 2.5, y0 + (y1 - y0) * i / n - 2.5, 5, 5); };
+  const m = 12; dots(px + m, py + m, px + pw - m, py + m); dots(px + pw - m, py + m, px + pw - m, py + ph - m);
+  dots(px + pw - m, py + ph - m, px + m, py + ph - m); dots(px + m, py + ph - m, px + m, py + m);
+  // Schriftzug
+  g.fillStyle = C.text; g.font = 'italic 700 78px "Brush Script MT", "Segoe Script", Georgia, serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.save(); g.translate(w / 2, h / 2 + 2); g.rotate(-0.1); g.fillText('Wernli', 0, 0); g.restore();
+  if (!bump) speckle(g, w, h, 700, ['rgba(255,235,210,0.04)', 'rgba(0,0,0,0.05)'], 1.1);
+}
+const chocoMap = canvasTex(512, 374, (g, w, h) => drawChocoTop(g, w, h, false));
+const chocoBump = canvasTex(512, 374, (g, w, h) => drawChocoTop(g, w, h, true), false);
+[chocoMap, chocoBump].forEach(t => { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; });
+// Biskuit: glatt gebacken, goldgelb mit feiner, weicher Porung
+const biscuitTex = canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#d49c4c'; g.fillRect(0, 0, w, h);
+  speckle(g, w, h, 500, ['rgba(255,240,200,0.12)', 'rgba(170,110,40,0.10)'], 2.4);
+});
+biscuitTex.repeat.set(20, 20);
+const biscuitMat = new THREE.MeshStandardMaterial({ map: biscuitTex, bumpMap: biscuitTex, bumpScale: 0.03, roughness: 0.75 });
+const chocoMat = new THREE.MeshStandardMaterial({ color: new THREE.Color('#87542f').convertSRGBToLinear(), roughness: 0.35, envMapIntensity: 0.9 });
+const topMat = new THREE.MeshStandardMaterial({ map: chocoMap, bumpMap: chocoBump, bumpScale: 0.6, roughness: 0.34, envMapIntensity: 0.9 });
+
+// Petit-Beurre-Kontur: abgerundetes Rechteck, rundum gleichmässige runde Zacken mit schmalen Kerben
+function scallopShape(hw, hd, rc, amp, pitch, steps = 600) {
+  const a = hw - rc, b = hd - rc;                  // halbe Länge der geraden Kanten
+  const segs = [2 * a, Math.PI * rc / 2, 2 * b, Math.PI * rc / 2, 2 * a, Math.PI * rc / 2, 2 * b, Math.PI * rc / 2];
+  const P = segs.reduce((x, y) => x + y, 0);
+  const n = Math.round(P / pitch), pt = P / n;
+  const at = s => {                                // Punkt + Normale auf dem Grundriss, Start Mitte unten
+    s = (s + a) % P;
+    const corners = [[a, -b], [a, b], [-a, b], [-a, -b]];
+    for (let k = 0; k < 4; k++) {
+      const L = segs[2 * k], C = segs[2 * k + 1];
+      const ang0 = -Math.PI / 2 + k * Math.PI / 2;
+      if (s < L) {
+        const [cx, cy] = corners[(k + 3) % 4];
+        const dir = [Math.cos(ang0 + Math.PI / 2), Math.sin(ang0 + Math.PI / 2)], nrm = [Math.cos(ang0), Math.sin(ang0)];
+        return { x: cx + nrm[0] * rc + dir[0] * s, y: cy + nrm[1] * rc + dir[1] * s, nx: nrm[0], ny: nrm[1] };
+      }
+      s -= L;
+      if (s < C) {
+        const [cx, cy] = corners[k], ang = ang0 + s / rc;
+        return { x: cx + Math.cos(ang) * rc, y: cy + Math.sin(ang) * rc, nx: Math.cos(ang), ny: Math.sin(ang) };
+      }
+      s -= C;
+    }
+    return { x: 0, y: -hd, nx: 0, ny: -1 };
+  };
+  const shape = new THREE.Shape();
+  for (let i = 0; i < steps; i++) {
+    const s = i / steps * P, q = at(s);
+    const off = amp * (1 - Math.pow(Math.abs(Math.sin(Math.PI * s / pt)), 4));
+    const x = q.x + q.nx * off, y = q.y + q.ny * off;
+    i ? shape.lineTo(x, y) : shape.moveTo(x, y);
+  }
+  shape.closePath(); return shape;
+}
+function roundRectShape(w, h, r) {
+  const s = new THREE.Shape(), x = -w / 2, y = -h / 2;
+  s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r);
+  s.lineTo(x + w, y + h - r); s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  s.lineTo(x + r, y + h); s.quadraticCurveTo(x, y + h, x, y + h - r);
+  s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y); return s;
+}
+// Biskuit ca. 6.5 mm dick, Zacken ca. 5 mm Teilung, 1.6 mm tief
+const geoBiscuit = new THREE.ExtrudeGeometry(scallopShape(COOKIE.L / 2 - 0.0026, COOKIE.W / 2 - 0.0026, 0.004, 0.0016, 0.0052),
+  { depth: 0.0041, bevelEnabled: true, bevelThickness: 0.0012, bevelSize: 0.001, bevelSegments: 3, steps: 1 });
+geoBiscuit.rotateX(-Math.PI / 2); geoBiscuit.translate(0, -(0.0041 + 0.0012 + 0.0038), 0);
+const CHOC_W = COOKIE.L - 0.0085, CHOC_D = COOKIE.W - 0.0085;
+const geoChoco = new THREE.ExtrudeGeometry(roundRectShape(CHOC_W, CHOC_D, 0.003),
+  { depth: 0.0026, bevelEnabled: true, bevelThickness: 0.0008, bevelSize: 0.0008, bevelSegments: 3, steps: 1, curveSegments: 6 });
+geoChoco.rotateX(-Math.PI / 2); geoChoco.translate(0, -0.0034, 0);
+const geoTop = new THREE.PlaneGeometry(CHOC_W, CHOC_D);
+
+function makeCookie(broken) {
+  const g = new THREE.Group();   // Ursprung = Mitte der Schokoladenoberfläche
+  const add = (geo, mat, y, sx = 1, x = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, 0); m.scale.x = sx; m.castShadow = true; m.receiveShadow = true; g.add(m); return m; };
+  if (!broken) {
+    add(geoBiscuit, biscuitMat, 0); add(geoChoco, chocoMat, 0);
+    const t = add(geoTop, topMat, 0.00012); t.rotation.x = -Math.PI / 2;
+  } else {
+    add(geoBiscuit, biscuitMat, 0, 0.55, -0.014); add(geoChoco, chocoMat, 0, 0.55, -0.014);
+    const p = add(geoBiscuit, biscuitMat, -0.001, 0.32, 0.027); p.rotation.y = 0.5;
+    const q = add(geoChoco, chocoMat, -0.001, 0.32, 0.027); q.rotation.y = 0.5;
+  }
+  return g;
+}
+function detectionFrame(color) {
+  const w = COOKIE.L / 2 + 0.004, d = COOKIE.W / 2 + 0.004, y = 0.003;
+  const pts = [new V3(-w, y, -d), new V3(w, y, -d), new V3(w, y, d), new V3(-w, y, d), new V3(-w, y, -d)];
+  const g = new THREE.Group();
+  g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color })));
+  g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new V3(0, y, 0), new V3(w + 0.012, y, 0)]), new THREE.LineBasicMaterial({ color })));
+  return g;
+}
+
+/* ---------------- Blister ---------------- */
+const trayMat = new THREE.MeshPhysicalMaterial({ color: 0xefe3b8, transparent: true, opacity: 0.5, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.4 });
+const trayBadMat = new THREE.MeshPhysicalMaterial({ color: 0xff5c66, transparent: true, opacity: 0.6, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.04 });
+const SLOTS = [];
+for (const row of [-0.042, 0.042]) for (let i = 0; i < 4; i++) SLOTS.push(new V3(-0.05 + i * 0.032, 0, row));
+function makeBlister(x) {
+  const g = new THREE.Group(); g.position.set(x, BELT_Y, Z2);
+  const parts = [];
+  const p = (w, h, d, px, py, pz) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), trayMat); m.position.set(px, py, pz); m.receiveShadow = true; g.add(m); parts.push(m); };
+  p(0.19, 0.003, 0.17, 0, 0.0015, 0);
+  p(0.19, 0.022, 0.004, 0, 0.011, -0.085); p(0.19, 0.022, 0.004, 0, 0.011, 0.085);
+  p(0.004, 0.022, 0.17, -0.095, 0.011, 0); p(0.004, 0.022, 0.17, 0.095, 0.011, 0);
+  p(0.19, 0.014, 0.008, 0, 0.007, 0);
+  scene.add(g);
+  return { group: g, parts, slots: SLOTS.map(() => ({ filled: false, claimed: false })), checked: false };
+}
+function slotLocal(i, tilt) {
+  const s = SLOTS[i];
+  const y = 0.003 + COOKIE.H * Math.cos(tilt) + (COOKIE.W / 2) * Math.sin(tilt) + 0.001;
+  return new V3(s.x, y, s.z);
+}
+
+/* ---------------- Delta-Roboter ---------------- */
+const arms = ARM_PHI.map(phi => {
+  const u = new V3(Math.cos(phi), 0, Math.sin(phi)), v = new V3(-Math.sin(phi), 0, Math.cos(phi));
+  const joint = BASE.clone().addScaledVector(u, RB);
+  const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.1, 20), robotWhite);
+  motor.position.copy(joint); motor.quaternion.setFromUnitVectors(UP, v); motor.castShadow = true; scene.add(motor);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.12, 16), robotBlue);
+  cap.position.copy(joint); cap.quaternion.copy(motor.quaternion); scene.add(cap);
+  return { phi, u, v, joint, upper: rod(0.02, robotWhite), f1: rod(0.006, darkSteel), f2: rod(0.006, darkSteel),
+    elbow: (() => { const s = new THREE.Mesh(new THREE.SphereGeometry(0.022, 16, 12), robotBlue); s.castShadow = true; scene.add(s); return s; })(),
+    theta: 0 };
+});
+const shaft = rod(0.007, steel);
+const effector = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.018, 6), robotWhite);
+effector.castShadow = true; scene.add(effector);
+
+// Greifer: Drehachse → Schwenkmodul → Faltenbalg-Sauger
+const yawG = new THREE.Group(); scene.add(yawG);
+const rot = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.03, 20), robotBlue); rot.position.y = -0.024; yawG.add(rot);
+const swivelBody = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.022, 0.034), M(0x7f8c8d, { metalness: 0.5 })); swivelBody.position.y = -MOUNT_A + 0.011; yawG.add(swivelBody);
+const pivot = new THREE.Group(); pivot.position.y = -MOUNT_A; yawG.add(pivot);
+const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.045, 10), darkSteel); stem.position.y = -0.0225; pivot.add(stem);
+const cupMat = M(0xe67e22, { roughness: 0.7, emissive: 0x000000 });
+const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.018, 0.03, 20), cupMat); cup.position.y = -0.06; pivot.add(cup);
+const mount = new THREE.Group(); mount.position.y = -MOUNT_B; pivot.add(mount);
+[rot, swivelBody, stem, cup].forEach(m => m.castShadow = true);
+
+function toolOffset(yaw, tilt) {   // Vektor Effektor → Saugfläche (Welt)
+  return new V3(0, -MOUNT_A - MOUNT_B * Math.cos(tilt), -MOUNT_B * Math.sin(tilt)).applyAxisAngle(UP, yaw);
+}
+
+// Rückwärtstransformation (geschlossene Lösung je Arm)
+function ik(P) {
+  const p = new V3().subVectors(P, BASE), out = [];
+  for (const arm of arms) {
+    const px = p.dot(arm.u), py = p.dot(arm.v), pz = p.y;
+    const a = px + RE - RB;
+    const K = LF * LF - RF * RF - a * a - py * py - pz * pz;
+    const A = -2 * a * RF, B = 2 * pz * RF, R = Math.hypot(A, B);
+    if (Math.abs(K) > R) return null;
+    const al = Math.atan2(B, A), ac = Math.acos(K / R);
+    const t1 = al + ac, t2 = al - ac;
+    out.push(Math.cos(t1) >= Math.cos(t2) ? t1 : t2);
+  }
+  return out;
+}
+const R = { P: new V3(0, BELT_Y + 0.2, 0), yaw: 0, tilt: 0, theta: [0, 0, 0], seg: null, queue: [], carry: null, vac: false, status: 'Bereit', wait: false, busy: 0,
+  w1: 0, w2: 0, aim: null };
+// Zurückgelegter Weg der beiden Bänder (für Bandkoordinaten der TCP-Bahn)
+const D = { b1: 0, b2: 0 };
+let cycleNo = 0; // zählt die Pick-and-Place-Zyklen (für die Bahnanzeige)
+
+// TCP-Bahn: Jeder Punkt merkt sich, zu welchem Band er gehört (Gewichte w1/w2) und wie weit die Bänder
+// damals gelaufen waren. Beim Zeichnen wird er um den seither gefahrenen Bandweg verschoben – die Bahn
+// läuft also mit Guetzli bzw. Blister mit (Darstellung im Bandkoordinatensystem).
+const TRAIL_N = 320;
+const trailBuf = [];
+const trailGeo = new THREE.BufferGeometry();
+trailGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TRAIL_N * 3), 3));
+trailGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(TRAIL_N * 3), 3));
+const trail = new THREE.Line(trailGeo, new THREE.LineBasicMaterial({ vertexColors: true }));
+trail.frustumCulled = false; scene.add(trail);
+// WebGL-Linien sind immer 1 px breit – Punkte auf derselben Geometrie machen die Bahn kräftiger
+const trailPts = new THREE.Points(trailGeo, new THREE.PointsMaterial({ size: 3.5, sizeAttenuation: false, vertexColors: true }));
+trailPts.frustumCulled = false; scene.add(trailPts);
+const cHead = new THREE.Color(0xff7a1a), cTailA = new THREE.Color(0x2c6fbb), cSync = new THREE.Color(0x22c55e);
+// gestrichelte Ziellinie TCP → aktueller Treffpunkt (bewegtes Guetzli bzw. Blisterplatz)
+const aimGeo = new THREE.BufferGeometry().setFromPoints([new V3(), new V3()]);
+const aimLine = new THREE.Line(aimGeo, new THREE.LineDashedMaterial({ color: 0xff7a1a, dashSize: 0.012, gapSize: 0.008 }));
+aimLine.frustumCulled = false; scene.add(aimLine);
+// Zielmarker (Ring), hängt am Guetzli bzw. am Blister und fährt so automatisch mit
+const markerGeo = new THREE.RingGeometry(0.03, 0.035, 40); markerGeo.rotateX(-Math.PI / 2);
+const markerPick = new THREE.MeshBasicMaterial({ color: 0x22c55e, side: THREE.DoubleSide });
+const markerPlace = new THREE.MeshBasicMaterial({ color: 0xff7a1a, side: THREE.DoubleSide });
+function marker(mat) { const m = new THREE.Mesh(markerGeo, mat); m.renderOrder = 5; return m; }
+
+function updateTrail(push) {
+  const tcp = R.P.clone().add(toolOffset(R.yaw, R.tilt));
+  if (push) {
+    trailBuf.push({ cy: cycleNo, p: tcp, d1: D.b1, d2: D.b2, w1: R.w1, w2: R.w2, sync: !!(R.seg && R.seg.sync) });
+    if (trailBuf.length > TRAIL_N) trailBuf.shift();
+  }
+  // nur die gewählte Anzahl Zyklen behalten – ältere Bahnen verschwinden
+  while (trailBuf.length && trailBuf[0].cy <= cycleNo - Math.max(S.trail, 1)) trailBuf.shift();
+  const pos = trailGeo.attributes.position.array, col = trailGeo.attributes.color.array, n = trailBuf.length;
+  const bg = scene.background || new THREE.Color(0xdddddd), c = new THREE.Color();
+  for (let i = 0; i < n; i++) {
+    const q = trailBuf[i], f = i / Math.max(n - 1, 1);
+    const dx = S.follow ? q.w1 * (D.b1 - q.d1) + q.w2 * (D.b2 - q.d2) : 0;
+    pos[i * 3] = q.p.x + dx; pos[i * 3 + 1] = q.p.y; pos[i * 3 + 2] = q.p.z;
+    if (q.sync) c.copy(cSync); else c.copy(cTailA).lerp(cHead, f);
+    c.lerp(bg, (1 - f) * (S.trail > 1 ? 0.6 : 0.35));
+    col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+  }
+  trailGeo.setDrawRange(0, n);
+  trailGeo.attributes.position.needsUpdate = true; trailGeo.attributes.color.needsUpdate = true;
+  trail.visible = S.trail > 0 && n > 1; trailPts.visible = trail.visible;
+  const showAim = S.trail > 0 && R.aim && R.seg && !R.seg.sync;
+  aimLine.visible = !!showAim;
+  if (showAim) {
+    const a = aimGeo.attributes.position;
+    a.setXYZ(0, tcp.x, tcp.y, tcp.z); const t = R.aim(); a.setXYZ(1, t.x, t.y, t.z); a.needsUpdate = true;
+    aimLine.computeLineDistances();
+  }
+}
+function poseRobot() {
+  const th = ik(R.P); if (th) R.theta = th;
+  arms.forEach((arm, i) => {
+    const t = R.theta[i];
+    const elbow = arm.joint.clone().addScaledVector(arm.u, RF * Math.cos(t)).add(new V3(0, -RF * Math.sin(t), 0));
+    const J = R.P.clone().addScaledVector(arm.u, RE);
+    setRod(arm.upper, arm.joint, elbow); arm.elbow.position.copy(elbow);
+    const off = arm.v.clone().multiplyScalar(0.028);
+    setRod(arm.f1, elbow.clone().add(off), J.clone().add(off));
+    setRod(arm.f2, elbow.clone().sub(off), J.clone().sub(off));
+  });
+  effector.position.copy(R.P).add(new V3(0, 0.009, 0));
+  setRod(shaft, BASE.clone().add(new V3(0, 0.04, 0)), R.P);
+  yawG.position.copy(R.P); yawG.rotation.y = R.yaw; pivot.rotation.x = R.tilt;
+  cupMat.emissive.setHex(R.vac ? 0x7a3300 : 0x000000);
+}
+
+/* ---------------- Zustand ---------------- */
+let cookies = [], blisters = [], simT = 0, acc = 0, nextId = 1, binCount = 0;
+const K = { placed: 0, full: 0, part: 0, broken: 0, missed: 0, times: [] };
+const logEl = $('log'); let logItems = [];
+function log(text, bad) {
+  logItems.unshift({ text, bad }); logItems = logItems.slice(0, 7);
+  logEl.innerHTML = logItems.map(l => `<li class="${l.bad ? 'bad' : ''}">${l.text}</li>`).join('');
+}
+
+function spawnCookie() {
+  const broken = Math.random() < S.broken;
+  for (let k = 0; k < 6; k++) {
+    const x = -1.02 - Math.random() * 0.03, z = Z1 + (Math.random() * 2 - 1) * 0.07;
+    if (cookies.some(c => c.state === 'belt' && Math.hypot(c.obj.position.x - x, c.obj.position.z - z) < 0.08)) continue;
+    const obj = makeCookie(broken);
+    const yaw = Math.random() * Math.PI * 2;
+    obj.position.set(x, BELT_Y + COOKIE.H, z); obj.rotation.y = yaw; scene.add(obj);
+    cookies.push({ id: nextId++, obj, broken, yaw, state: 'belt', detected: false, claimed: false });
+    return;
+  }
+}
+
+function tryStartCycle() {
+  const f = S.speed;
+  const tPick = (0.32 + 0.07) / f, tPlace = (0.32 + 0.07 + 0.05 + 0.07 + 0.36 + 0.07) / f;
+  // freier Blisterplatz
+  let slot = null;
+  for (const b of [...blisters].sort((a, c) => c.group.position.x - a.group.position.x)) {
+    if (b.checked) continue;
+    const i = b.slots.findIndex(s => !s.filled && !s.claimed);
+    if (i < 0) continue;
+    const xs = b.group.position.x + SLOTS[i].x + S.v2 * tPlace;
+    if (xs > -0.32 && xs < 0.33 && b.group.position.x + SLOTS[i].x > -0.4) { slot = { b, i }; break; }
+  }
+  if (!slot) { R.status = 'Wartet auf leeren Blister'; R.wait = true; return; }
+  // Guetzli (am weitesten stromabwärts zuerst)
+  let best = null;
+  for (const c of cookies) {
+    if (c.state !== 'belt' || !c.detected || c.broken || c.claimed) continue;
+    const x = c.obj.position.x, xp = x + S.v1 * tPick;
+    if (x < -0.36 || xp > 0.32) continue;
+    if (!ik(new V3(xp, c.obj.position.y + MOUNT_A + MOUNT_B, c.obj.position.z))) continue;
+    if (!best || x > best.obj.position.x) best = c;
+  }
+  if (!best) { R.status = 'Wartet auf Guetzli'; R.wait = true; return; }
+  R.wait = false;
+  const c = best, b = slot.b, si = slot.i;
+  c.claimed = true; b.slots[si].claimed = true;
+  const tilt = S.tilt * DEG;
+  const yawPick = R.yaw + wrap(c.yaw - R.yaw);
+  const turn = wrap(PSI_PLACE - c.yaw);
+  const yawPlace = yawPick + turn;
+  const hover = 0.06;
+  const pickPose = () => ({ p: c.obj.position.clone().add(new V3(0, MOUNT_A + MOUNT_B, 0)), yaw: yawPick, tilt: 0 });
+  const slotWorld = () => b.group.localToWorld(slotLocal(si, tilt));
+  const placePose = () => ({ p: slotWorld().sub(toolOffset(yawPlace, tilt)), yaw: yawPlace, tilt });
+  const lift = (fn, h) => () => { const q = fn(); q.p.y += h; return q; };
+  const turnTxt = `${turn >= 0 ? '+' : '−'}${Math.abs(Math.round(turn / DEG))}°`;
+  // Zielmarker: am Guetzli (grün) und am Blisterplatz (orange) – sie fahren mit dem jeweiligen Band mit
+  const mPick = marker(markerPick); mPick.position.y = 0.003; c.obj.add(mPick);
+  const mPlace = marker(markerPlace); mPlace.position.copy(slotLocal(si, tilt)).setY(0.025); b.group.add(mPlace);
+  const aimPick = () => c.obj.position, aimPlace = () => slotWorld();
+  // w = Zugehörigkeit der Bahn zu Band 1 / Band 2; sync = fährt synchron mit dem Band (Conveyor Tracking)
+  cycleNo++;
+  R.queue = [
+    { dur: 0.32 / f, tgt: lift(pickPose, hover), arc: 0.03, w: [1, 0], aim: aimPick, st: `Fährt zu Guetzli #${c.id}` },
+    { dur: 0.07 / f, tgt: pickPose, w: [1, 0], sync: true, st: `Greift #${c.id} (synchron mit Band 1)` },
+    { dur: 0.05 / f, tgt: pickPose, track: true, w: [1, 0], sync: true, end: () => {
+      R.vac = true; if (c.frame) c.obj.remove(c.frame); c.obj.remove(mPick); mount.attach(c.obj); c.state = 'carry';
+    } },
+    { dur: 0.07 / f, rel: hover, vx: () => S.v1, w: [1, 0], sync: true, st: `Hebt #${c.id} ab` },
+    { dur: 0.36 / f, tgt: lift(placePose, hover), arc: 0.04, w: [0, 1], aim: aimPlace, st: `Dreht ${turnTxt}, schwenkt ${S.tilt}°` },
+    { dur: 0.07 / f, tgt: placePose, w: [0, 1], sync: true, st: `Legt #${c.id} ab (synchron mit Band 2)` },
+    { dur: 0.05 / f, tgt: placePose, track: true, w: [0, 1], sync: true, end: () => {
+      R.vac = false; b.group.attach(c.obj); b.group.remove(mPlace);
+      c.obj.position.copy(slotLocal(si, tilt)); c.obj.rotation.set(tilt, PSI_PLACE, 0, 'YXZ');
+      c.state = 'placed'; c.blister = b; b.slots[si].filled = true; K.placed++; K.times.push(simT);
+    } },
+    { dur: 0.06 / f, rel: hover, vx: () => S.v2, w: [0, 1], sync: true, st: 'Löst sich vom Blister' }
+  ];
+}
+
+function stepRobot(dt) {
+  if (!R.seg) {
+    if (!R.queue.length) tryStartCycle();
+    if (R.queue.length) {
+      const s = R.queue.shift();
+      s.t = 0; s.start = { p: R.P.clone(), yaw: R.yaw, tilt: R.tilt };
+      s.w0 = [R.w1, R.w2];
+      if (s.rel) s.fixed = R.P.clone().add(new V3(0, s.rel, 0));
+      if (s.st) R.status = s.st;
+      R.aim = s.aim || null;
+      R.seg = s;
+    }
+  }
+  const s = R.seg;
+  if (!s) { R.w1 = 0; R.w2 = 0; R.aim = null; return; }   // Stillstand: Bahn gehört zur Halle
+  R.busy += dt;
+  s.t += dt;
+  if (s.fixed && s.vx) s.fixed.x += s.vx() * dt;          // Abheben: weiter mit dem Band mitfahren
+  const u = Math.min(s.t / s.dur, 1);
+  if (s.w) { const kw = s.track ? 1 : minJerk(u); R.w1 = s.w0[0] + (s.w[0] - s.w0[0]) * kw; R.w2 = s.w0[1] + (s.w[1] - s.w0[1]) * kw; }
+  const tg = s.tgt ? s.tgt() : { p: s.fixed, yaw: s.start.yaw, tilt: s.start.tilt };
+  if (s.track) { R.P.copy(tg.p); R.yaw = tg.yaw; R.tilt = tg.tilt; }
+  else {
+    const k = minJerk(u);
+    R.P.lerpVectors(s.start.p, tg.p, k);
+    if (s.arc) R.P.y += s.arc * Math.sin(Math.PI * u);
+    R.yaw = s.start.yaw + (tg.yaw - s.start.yaw) * k;
+    R.tilt = s.start.tilt + (tg.tilt - s.start.tilt) * k;
+  }
+  if (u >= 1) { if (s.end) s.end(); R.seg = null; }
+}
+
+function step(dt) {
+  simT += dt;
+  D.b1 += S.v1 * dt; D.b2 += S.v2 * dt;
+  belts[0].offset.x -= S.v1 * dt / 0.1;
+  belts[1].offset.x -= S.v2 * dt / 0.1;
+  acc += S.supply / 60 * dt;
+  while (acc >= 1) { spawnCookie(); acc -= 1; }
+  // Blister nachschieben
+  const last = blisters[blisters.length - 1];
+  if (!last || last.group.position.x > -1.0 + BLISTER_GAP) blisters.push(makeBlister(last ? last.group.position.x - BLISTER_GAP : -1.0));
+
+  for (const c of cookies) {
+    const o = c.obj;
+    if (c.state === 'belt') {
+      o.position.x += S.v1 * dt;
+      if (!c.detected && o.position.x >= CAM_X) {
+        c.detected = true;
+        c.frame = detectionFrame(c.broken ? 0xff3344 : 0x2ecc71);
+        o.add(c.frame);
+        const xr = Math.round(o.position.x * 1000), yr = Math.round(-o.position.z * 1000);
+        if (c.broken) log(`#${String(c.id).padStart(3, '0')} Bruch erkannt → Ausschuss`, true);
+        else {
+          const phi = Math.round(((c.yaw / DEG) % 360 + 360) % 360);
+          const turn = Math.round(wrap(PSI_PLACE - c.yaw) / DEG);
+          log(`#${String(c.id).padStart(3, '0')} x${xr} y${yr} φ${String(phi).padStart(3, ' ')}° Δ${turn > 0 ? '+' : ''}${turn}°`);
+        }
+      }
+      if (o.position.x > 0.95) { c.state = 'fall'; c.vy = 0; c.spin = (Math.random() - 0.5) * 8; if (c.broken) K.broken++; else K.missed++; }
+    } else if (c.state === 'fall') {
+      c.vy -= 9.81 * dt; o.position.y += c.vy * dt; o.position.x += S.v1 * dt * 0.8; o.rotation.z += c.spin * dt;
+      const floorY = BIN_FLOOR + 0.006 + Math.min(binCount, 30) * 0.002;
+      if (o.position.x > BIN_X + 0.08) o.position.x = BIN_X + 0.08;
+      if (o.position.y <= floorY) { o.position.y = floorY; o.rotation.z = 0; c.state = 'bin'; c.binIdx = binCount++; }
+    }
+  }
+  for (const b of blisters) {
+    b.group.position.x += S.v2 * dt;
+    if (!b.checked && b.group.position.x > 0.55) {
+      b.checked = true;
+      if (b.slots.every(s => s.filled)) K.full++;
+      else { K.part++; b.parts.forEach(p => p.material = trayBadMat); }
+    }
+  }
+  // Aufräumen
+  const gone = blisters.filter(b => b.group.position.x > 1.1);
+  if (gone.length) {
+    gone.forEach(b => scene.remove(b.group));
+    cookies = cookies.filter(c => !(c.state === 'placed' && gone.includes(c.blister)));
+    blisters = blisters.filter(b => !gone.includes(b));
+  }
+  const inBin = cookies.filter(c => c.state === 'bin');
+  if (inBin.length > 30) { const old = inBin.slice(0, inBin.length - 30); old.forEach(c => scene.remove(c.obj)); cookies = cookies.filter(c => !old.includes(c)); }
+
+  stepRobot(dt);
+
+  // Verlauf: jede Sekunde ein Messpunkt (gleitendes 10-s-Fenster)
+  if (simT - H.lastT >= 1) {
+    const span = simT - H.lastT;
+    const picks = K.times.filter(t => t > simT - 10).length * 60 / Math.min(10, Math.max(simT, 1));
+    H.data.push({ t: simT, pick: picks, supply: S.supply * (1 - S.broken), util: Math.min(100, (R.busy - H.lastBusy) / span * 100) });
+    if (H.data.length > 121) H.data.shift();
+    H.lastT = simT; H.lastBusy = R.busy; H.dirty = true;
+  }
+}
+const H = { data: [], lastT: 0, lastBusy: 0, dirty: true };
+
+function reset() {
+  cookies.forEach(c => { if (c.obj.parent) c.obj.parent.remove(c.obj); });
+  blisters.forEach(b => scene.remove(b.group));
+  cookies = []; blisters = []; simT = 0; acc = 0; nextId = 1; binCount = 0;
+  Object.assign(K, { placed: 0, full: 0, part: 0, broken: 0, missed: 0, times: [] });
+  Object.assign(R, { seg: null, queue: [], vac: false, yaw: 0, tilt: 0, busy: 0, w1: 0, w2: 0, aim: null }); R.P.set(0, BELT_Y + 0.2, 0);
+  D.b1 = 0; D.b2 = 0;
+  Object.assign(H, { data: [], lastT: 0, lastBusy: 0, dirty: true }); trailBuf.length = 0;
+  logItems = []; logEl.innerHTML = '';
+  for (const x of [-0.16, -0.42, -0.68, -0.94]) blisters.push(makeBlister(x));
+  // Band 1 vorfüllen
+  const n = Math.round(S.supply / 60 * (0.95 / S.v1) * 0.75);
+  for (let i = 0; i < n; i++) {
+    spawnCookie();
+    const c = cookies[cookies.length - 1]; if (!c) continue;
+    c.obj.position.x = -1.02 + Math.random() * 0.62;
+  }
+  K.placed = 0;
+}
+
+/* ---------------- UI ---------------- */
+const sliders = [
+  { k: 'speed', label: 'Robotergeschwindigkeit', min: 0.5, max: 2.5, step: 0.1, fmt: v => `${v.toFixed(1)}×`, hint: v => `Taktzeit ≈ ${(1.05 / v).toFixed(2)} s → max. ≈ ${Math.round(60 * v / 1.05)} Picks/min` },
+  { k: 'supply', label: 'Guetzli-Zufuhr', min: 10, max: 140, step: 5, fmt: v => `${v} /min` },
+  { k: 'v1', label: 'Band 1 (Guetzli)', min: 30, max: 150, step: 5, scale: 1000, fmt: v => `${v} mm/s` },
+  { k: 'v2', label: 'Band 2 (Blister)', min: 10, max: 80, step: 1, scale: 1000, fmt: v => `${v} mm/s`, hint: v => `Bedarf bei aktueller Zufuhr ≈ ${Math.round(S.supply * (1 - S.broken) / 8 * 260 / 60)} mm/s` },
+  { k: 'broken', label: 'Bruchanteil', min: 0, max: 30, step: 1, scale: 100, fmt: v => `${v} %` },
+  { k: 'tilt', label: 'Ablagewinkel Schwenkmodul', min: 0, max: 40, step: 1, fmt: v => `${v}°` }
+];
+const sl = $('sliders');
+sl.innerHTML = sliders.map(s => `<div class="slider"><label for="s-${s.k}">${s.label}</label><output id="o-${s.k}"></output>
+  <input type="range" id="s-${s.k}" min="${s.min}" max="${s.max}" step="${s.step}">${s.hint ? `<small id="h-${s.k}"></small>` : ''}</div>`).join('');
+sl.style.display = 'flex'; sl.style.flexDirection = 'column'; sl.style.gap = '12px';
+function syncSliders() {
+  for (const s of sliders) {
+    const raw = S[s.k] * (s.scale || 1);
+    $('s-' + s.k).value = raw;
+    $('o-' + s.k).textContent = s.fmt(Math.round(raw * 10) / 10);
+    if (s.hint) $('h-' + s.k).textContent = s.hint(S[s.k]);
+  }
+}
+for (const s of sliders) $('s-' + s.k).addEventListener('input', e => { S[s.k] = parseFloat(e.target.value) / (s.scale || 1); syncSliders(); });
+syncSliders();
+
+const playBtn = $('play');
+function setRunning(r) { S.running = r; playBtn.textContent = r ? 'Pause' : 'Start'; }
+playBtn.addEventListener('click', () => setRunning(!S.running));
+$('reset').addEventListener('click', () => { reset(); setRunning(true); });
+
+const views = {
+  persp: { p: [0.75, 1.95, 2.35], t: [0, 0.86, 0] },
+  top: { p: [0.05, 2.9, 0.02], t: [0.05, BELT_Y, 0] },
+  front: { p: [0.05, 1.05, 2.15], t: [0.05, 0.95, 0] }
+};
+function setView(k) {
+  camera.position.set(...views[k].p); controls.target.set(...views[k].t); controls.update();
+  for (const v of Object.keys(views)) $('v-' + v).setAttribute('aria-pressed', String(v === k));
+}
+for (const v of Object.keys(views)) $('v-' + v).addEventListener('click', () => setView(v));
+setView('persp');
+
+let insetW = 220, insetH = 165;
+function resize() {
+  const w = stageEl.clientWidth, h = stageEl.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  insetW = w < 600 ? 140 : 220; insetH = insetW * 0.75;
+  $('insetLabel').style.bottom = (insetH + 16) + 'px';
+}
+new ResizeObserver(resize).observe(stageEl); resize();
+
+let lastUi = 0;
+function updateUi() {
+  const recent = K.times.filter(t => t > simT - 30).length;
+  const rate = simT >= 30 ? recent * 2 : (K.placed * 60 / Math.max(simT, 5));
+  $('k-rate').textContent = Math.round(rate);
+  $('k-placed').textContent = K.placed; $('k-full').textContent = K.full; $('k-part').textContent = K.part;
+  $('k-broken').textContent = K.broken; $('k-missed').textContent = K.missed;
+  ['a1', 'a2', 'a3'].forEach((id, i) => $(id).textContent = `${(R.theta[i] / DEG).toFixed(1)}°`);
+  $('a4').textContent = `${(wrap(R.yaw) / DEG).toFixed(1)}°`;
+  $('a5').textContent = `${(R.tilt / DEG).toFixed(1)}°`;
+  const tcp = R.P.clone().add(toolOffset(R.yaw, R.tilt));
+  $('tcp').textContent = `${Math.round(tcp.x * 1000)} / ${Math.round(-tcp.z * 1000)} / ${Math.round((tcp.y - BELT_Y) * 1000)} mm`;
+  $('vac').textContent = R.vac ? 'ein' : 'aus';
+  $('status').textContent = S.running ? R.status : 'Pausiert';
+  $('dot').classList.toggle('wait', !S.running || (R.wait && !R.seg));
+  if (H.dirty) { drawChart(); H.dirty = false; }
+  updateEco(rate);
+}
+
+/* ---------------- Wirtschaftlichkeit (statische Amortisation, vgl. Folie 7) ---------------- */
+const E = { invest: 450000, wage: 48, perPerson: 25, shifts: 1, days: 220, maint: 6, operator: 0.2, years: 5 };
+const chf = v => 'CHF ' + Math.round(v).toLocaleString('de-CH');
+const kchf = v => Math.abs(v) >= 1e6 ? (v / 1e6).toLocaleString('de-CH', { maximumFractionDigits: 2 }) + ' Mio.' : Math.round(v / 1000).toLocaleString('de-CH') + 'k';
+const ecoSliders = [
+  { k: 'invest', label: 'Investition Roboterzelle', min: 150000, max: 900000, step: 10000, fmt: v => chf(v) },
+  { k: 'wage', label: 'Personalkosten (inkl. Nebenkosten)', min: 30, max: 80, step: 1, fmt: v => `${v} CHF/h` },
+  { k: 'perPerson', label: 'Leistung von Hand (lagerichtig)', min: 10, max: 50, step: 1, fmt: v => `${v} Guetzli/min` },
+  { k: 'shifts', label: 'Schichten pro Tag (à 8 h)', min: 1, max: 3, step: 1, fmt: v => `${v}` },
+  { k: 'days', label: 'Produktionstage pro Jahr', min: 40, max: 300, step: 5, fmt: v => `${v} Tage` },
+  { k: 'maint', label: 'Wartung & Energie', min: 2, max: 15, step: 0.5, fmt: v => `${v} % der Inv./Jahr` },
+  { k: 'operator', label: 'Anlagenbetreuung', min: 0, max: 1, step: 0.05, fmt: v => `${v.toFixed(2)} Pers./Schicht` },
+  { k: 'years', label: 'Nutzungsdauer', min: 3, max: 10, step: 1, fmt: v => `${v} Jahre` }
+];
+$('ecoSliders').innerHTML = ecoSliders.map(s => `<div class="slider"><label for="e-${s.k}">${s.label}</label><output id="eo-${s.k}"></output>
+  <input type="range" id="e-${s.k}" min="${s.min}" max="${s.max}" step="${s.step}" value="${E[s.k]}"></div>`).join('');
+let ecoKey = '';
+for (const s of ecoSliders) {
+  $('eo-' + s.k).textContent = s.fmt(E[s.k]);
+  $('e-' + s.k).addEventListener('input', e => { E[s.k] = parseFloat(e.target.value); $('eo-' + s.k).textContent = s.fmt(E[s.k]); ecoKey = ''; });
+}
+// Typische Kostenaufteilung einer Handhabungszelle (gerundet nach Folie 7)
+const COST_SPLIT = [
+  { n: 'Roboter', p: 27, c: '#2f6db5' },
+  { n: 'Anlagenkonstruktion', p: 22, c: '#8a5733' },
+  { n: 'Inbetriebnahme', p: 16, c: '#c9922e' },
+  { n: 'Vorrichtung, Bänder, Kamera', p: 16, c: '#3f9a6b' },
+  { n: 'Installation, CE, Schutzzaun, Sicherheit, Greifer', p: 19, c: '#8b93a1' }
+];
+let eco = null;
+function updateEco(simRate) {
+  const theo = Math.min(S.supply * (1 - S.broken), 60 * S.speed / 1.05);
+  const estimated = simT < 20 || simRate < 5;
+  const r = estimated ? theo : simRate;                       // Guetzli pro Minute
+  const hours = E.shifts * 8 * E.days;                         // Betriebsstunden pro Jahr
+  const persons = Math.ceil(r / E.perPerson - 1e-9);           // nötige Personen pro Schicht für dieselbe Menge
+  const manual = persons * hours * E.wage;                     // Personalkosten Handarbeit pro Jahr
+  const auto = E.operator * hours * E.wage + E.maint / 100 * E.invest;
+  const save = manual - auto;
+  const payback = save > 0 ? E.invest / save : Infinity;
+  const blisters = r * 60 * hours / 8;
+  eco = { r, estimated, hours, persons, manual, auto, save, payback, blisters };
+  const key = [Math.round(r), E.invest, E.wage, E.perPerson, E.shifts, E.days, E.maint, E.operator, E.years].join('|');
+  if (key === ecoKey) return;
+  ecoKey = key;
+  $('e-payback').textContent = isFinite(payback) ? `${payback.toLocaleString('de-CH', { maximumFractionDigits: 1, minimumFractionDigits: 1 })} J.` : 'keine';
+  $('e-save').textContent = kchf(save);
+  $('e-cpb-r').textContent = blisters ? `${((E.invest / E.years + auto) / blisters).toFixed(2)}` : '–';
+  $('e-cpb-m').textContent = blisters ? `${(manual / blisters).toFixed(2)}` : '–';
+  $('e-persons').textContent = persons;
+  $('e-out').textContent = Math.round(blisters).toLocaleString('de-CH');
+  $('e-rate').textContent = `Ausbringung: ${Math.round(r)} Guetzli/min ${estimated ? '(Schätzung, Simulation läuft erst an)' : 'aus der Simulation'} · ${hours.toLocaleString('de-CH')} Betriebsstunden pro Jahr · Kosten pro Blister in CHF (8 Stück, Roboter inkl. Abschreibung über ${E.years} Jahre).`;
+  const v = $('e-verdict');
+  v.className = 'verdict ' + (payback <= 2 ? 'good' : payback <= 3 ? 'good' : payback <= E.years ? 'warn' : 'bad');
+  v.innerHTML = !isFinite(payback)
+    ? '<b>Nicht wirtschaftlich:</b> Die Betriebskosten der Zelle sind höher als die eingesparten Personalkosten.'
+    : payback <= 2 ? `<b>Sehr gut:</b> Amortisation in ${payback.toFixed(1)} Jahren, schneller als die üblich geforderten 2–3 Jahre.`
+    : payback <= 3 ? `<b>Im Zielbereich:</b> Amortisation in ${payback.toFixed(1)} Jahren – üblich gefordert sind 2–3 Jahre.`
+    : payback <= E.years ? `<b>Knapp:</b> ${payback.toFixed(1)} Jahre liegen über dem üblichen Ziel von 2–3 Jahren, aber innerhalb der Nutzungsdauer.`
+    : `<b>Nicht innerhalb der Nutzungsdauer:</b> ${payback.toFixed(1)} Jahre > ${E.years} Jahre. Hier zählt v. a. die Hygienevorschrift.`;
+  $('costbar').innerHTML = COST_SPLIT.map(c => `<span style="width:${c.p}%;background:${c.c}" title="${c.n}"></span>`).join('');
+  $('costlist').innerHTML = COST_SPLIT.map(c => `<li><i style="background:${c.c}"></i><span>${c.n}</span><span class="n">${c.p}%</span><span class="n">${kchf(E.invest * c.p / 100)}</span></li>`).join('');
+  drawEcoChart();
+}
+function drawEcoChart() {
+  const cv = $('ecoChart'), dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = cv.clientWidth, h = cv.clientHeight;
+  if (!w || !h || !eco) return;
+  if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  const ink = css('--muted'), line = css('--line'), man = css('--accent'), rob = css('--util'), ok = css('--ok'), fg = css('--ink');
+  const N = E.years, L = 40, Rr = 8, T = 10, B = 20, pw = w - L - Rr, ph = h - T - B;
+  const yMaxRaw = Math.max(eco.manual * N, E.invest + eco.auto * N);
+  const stepV = [50e3, 100e3, 200e3, 250e3, 500e3, 1e6, 2e6, 5e6].find(s => yMaxRaw / s <= 5) || 1e7;
+  const yMax = Math.ceil(yMaxRaw / stepV) * stepV;
+  const X = t => L + pw * t / N, Y = v => T + ph * (1 - v / yMax);
+  // Zielbereich 2–3 Jahre
+  if (N >= 2) { g.globalAlpha = 0.14; g.fillStyle = ok; g.fillRect(X(2), T, X(Math.min(3, N)) - X(2), ph); g.globalAlpha = 1; }
+  g.font = '10.5px "IBM Plex Mono", Consolas, monospace'; g.fillStyle = ink; g.strokeStyle = line; g.lineWidth = 1;
+  g.textAlign = 'right'; g.textBaseline = 'middle';
+  for (let v = 0; v <= yMax + 1; v += stepV) { const y = Math.round(Y(v)) + 0.5; g.beginPath(); g.moveTo(L, y); g.lineTo(L + pw, y); g.stroke(); g.fillText(v ? kchf(v) : '0', L - 5, y); }
+  g.textAlign = 'center'; g.textBaseline = 'top';
+  for (let t = 0; t <= N; t++) g.fillText(t ? `J${t}` : 'Start', X(t), T + ph + 5);
+  // Handarbeit: startet bei 0, steigt mit den Personalkosten
+  g.strokeStyle = man; g.lineWidth = 2.2; g.beginPath(); g.moveTo(X(0), Y(0)); g.lineTo(X(N), Y(eco.manual * N)); g.stroke();
+  // Roboterzelle: Investition zu Beginn, danach flacher Anstieg (Betrieb)
+  g.strokeStyle = rob; g.setLineDash([6, 4]); g.beginPath(); g.moveTo(X(0), Y(E.invest)); g.lineTo(X(N), Y(E.invest + eco.auto * N)); g.stroke(); g.setLineDash([]);
+  // Break-even
+  if (isFinite(eco.payback) && eco.payback <= N) {
+    const bx = X(eco.payback), by = Y(eco.manual * eco.payback);
+    g.strokeStyle = ink; g.setLineDash([2, 3]); g.beginPath(); g.moveTo(bx, by); g.lineTo(bx, T + ph); g.stroke(); g.setLineDash([]);
+    g.fillStyle = fg; g.beginPath(); g.arc(bx, by, 4, 0, 7); g.fill();
+    g.font = '600 11px "IBM Plex Sans", Arial, sans-serif'; g.textBaseline = 'bottom';
+    g.textAlign = bx > L + pw * 0.7 ? 'right' : 'left';
+    g.fillText(`Break-even ${eco.payback.toFixed(1)} J.`, bx + (g.textAlign === 'left' ? 7 : -7), by - 5);
+  }
+}
+new ResizeObserver(() => { ecoKey = ''; H.dirty = true; }).observe($('eco'));
+
+// Live-Diagramm (Canvas 2D, Farben aus den Theme-Tokens)
+const chart = $('chart');
+function drawChart() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = chart.clientWidth, h = chart.clientHeight;
+  if (!w || !h) return;
+  if (chart.width !== Math.round(w * dpr)) { chart.width = Math.round(w * dpr); chart.height = Math.round(h * dpr); }
+  const g = chart.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  const ink = css('--muted'), line = css('--line'), ok = css('--ok'), util = css('--util');
+  const L = 30, Rr = 30, T = 8, B = 20, pw = w - L - Rr, ph = h - T - B;
+  const d = H.data;
+  const maxV = Math.max(60, ...d.map(p => Math.max(p.pick, p.supply)));
+  const yMax = Math.ceil(maxV / 20) * 20;
+  const X = t => L + pw * (1 - (simT - t) / 120), Y = v => T + ph * (1 - v / yMax), Yu = v => T + ph * (1 - v / 100);
+  g.font = '10.5px "IBM Plex Mono", Consolas, monospace'; g.fillStyle = ink; g.strokeStyle = line; g.lineWidth = 1;
+  g.textAlign = 'right'; g.textBaseline = 'middle';
+  for (let v = 0; v <= yMax; v += yMax / 4) { const y = Math.round(Y(v)) + 0.5; g.beginPath(); g.moveTo(L, y); g.lineTo(L + pw, y); g.stroke(); g.fillText(Math.round(v), L - 5, y); }
+  g.textAlign = 'left';
+  for (const v of [0, 50, 100]) g.fillText(v + '%', L + pw + 5, Yu(v));
+  g.textAlign = 'center'; g.textBaseline = 'top';
+  [['−2 min', 120], ['−1 min', 60], ['jetzt', 0]].forEach(([s, a]) => g.fillText(s, L + pw * (1 - a / 120), T + ph + 5));
+  const pts = d.filter(p => simT - p.t <= 120);
+  if (pts.length < 2) return;
+  g.save(); g.beginPath(); g.rect(L, T, pw, ph); g.clip();
+  // Auslastung als Fläche
+  g.beginPath(); g.moveTo(X(pts[0].t), Yu(0));
+  pts.forEach(p => g.lineTo(X(p.t), Yu(p.util))); g.lineTo(X(pts[pts.length - 1].t), Yu(0)); g.closePath();
+  g.globalAlpha = 0.18; g.fillStyle = util; g.fill(); g.globalAlpha = 1;
+  // Zufuhr (gestrichelt)
+  g.setLineDash([5, 4]); g.strokeStyle = ink; g.lineWidth = 1.5; g.beginPath();
+  pts.forEach((p, i) => i ? g.lineTo(X(p.t), Y(p.supply)) : g.moveTo(X(p.t), Y(p.supply))); g.stroke(); g.setLineDash([]);
+  // Picks/min
+  g.strokeStyle = ok; g.lineWidth = 2.2; g.lineJoin = 'round'; g.beginPath();
+  pts.forEach((p, i) => i ? g.lineTo(X(p.t), Y(p.pick)) : g.moveTo(X(p.t), Y(p.pick))); g.stroke();
+  const last = pts[pts.length - 1];
+  g.fillStyle = ok; g.beginPath(); g.arc(X(last.t), Y(last.pick), 3.5, 0, 7); g.fill();
+  g.restore();
+}
+$('t-trail').addEventListener('change', e => { S.trail = +e.target.value; });
+$('t-labels').addEventListener('change', e => { S.labels = e.target.checked; });
+$('t-follow').addEventListener('change', e => { S.follow = e.target.checked; });
+new MutationObserver(() => { H.dirty = true; ecoKey = ''; }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { H.dirty = true; ecoKey = ''; }); } catch (e) {}
+
+const clock = new THREE.Clock();
+function frame() {
+  requestAnimationFrame(frame);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  if (S.running) { const n = 2; for (let i = 0; i < n; i++) step(dt / n); }
+  poseRobot();
+  controls.update();
+  const w = stageEl.clientWidth, h = stageEl.clientHeight;
+  renderer.setViewport(0, 0, w, h); renderer.setScissorTest(false);
+  updateTrail(S.running);
+  [lb1, lb2, lb3, lb4].forEach(s => s.visible = S.labels);
+  renderer.render(scene, camera);
+  [lb1, lb2, lb3, lb4].forEach(s => s.visible = false);
+  trail.visible = false; trailPts.visible = false; aimLine.visible = false;
+  renderer.setScissorTest(true);
+  renderer.setScissor(10, 10, insetW, insetH); renderer.setViewport(10, 10, insetW, insetH);
+  renderer.render(scene, visionCam);
+  renderer.setScissorTest(false);
+  if (performance.now() - lastUi > 120) { updateUi(); lastUi = performance.now(); }
+}
+
+reset();
+if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) setRunning(false);
+frame();
+})();
+</script>
+
+</body></html>
