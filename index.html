@@ -436,22 +436,22 @@ let lidStamp;
 // Versandkarton am Ende von Band 2
 const BOX_X = 1.13, BOX_FLOOR = 0.43, BOX_CAP = 5;
 {
-  const cOut = M(0xc69c6d, { roughness: 0.88 }), cIn = M(0xa87e52, { roughness: 0.92 }), h = 0.21;
+  const cOut = M(0xc69c6d, { roughness: 0.88 }), cIn = M(0xa87e52, { roughness: 0.92 }), h = 0.21, fl = 0.06;
   box(0.26, 0.02, 0.24, darkSteel, BOX_X, BOX_FLOOR - 0.01, Z2);
   box(0.04, BOX_FLOOR - 0.02, 0.04, darkSteel, BOX_X, (BOX_FLOOR - 0.02) / 2, Z2);
-  box(0.24, 0.008, 0.22, cIn, BOX_X, BOX_FLOOR + 0.004, Z2);
-  box(0.24, h, 0.008, cOut, BOX_X, BOX_FLOOR + h / 2, Z2 - 0.11);
-  box(0.24, h, 0.008, cOut, BOX_X, BOX_FLOOR + h / 2, Z2 + 0.11);
-  box(0.008, h, 0.22, cOut, BOX_X - 0.12, BOX_FLOOR + h / 2, Z2);
-  box(0.008, h, 0.22, cOut, BOX_X + 0.12, BOX_FLOOR + h / 2, Z2);
+  box(0.248, 0.008, 0.228, cIn, BOX_X, BOX_FLOOR + 0.004, Z2);
+  box(0.248, h, 0.008, cOut, BOX_X, BOX_FLOOR + h / 2, Z2 - 0.11);
+  box(0.248, h, 0.008, cOut, BOX_X, BOX_FLOOR + h / 2, Z2 + 0.11);
+  box(0.008, h, 0.212, cOut, BOX_X - 0.12, BOX_FLOOR + h / 2, Z2);
+  box(0.008, h, 0.212, cOut, BOX_X + 0.12, BOX_FLOOR + h / 2, Z2);
   box(0.09, 0.05, 0.002, M(0xf2efe9, { roughness: 0.7 }), BOX_X, BOX_FLOOR + 0.09, Z2 + 0.115);
   box(0.06, 0.008, 0.002, M(0xc41f30), BOX_X - 0.01, BOX_FLOOR + 0.10, Z2 + 0.116);
   const flap = (w, d, px, pz, rx, rz) => {
-    const piv = new THREE.Group(); piv.position.set(BOX_X + px, BOX_FLOOR + h, Z2 + pz);
-    piv.rotation.set(rx, 0, rz); box(w, 0.005, d, cOut, 0, 0.028, 0, piv); scene.add(piv);
+    const piv = new THREE.Group(); piv.position.set(BOX_X + px, BOX_FLOOR + h - 0.002, Z2 + pz);
+    piv.rotation.set(rx, 0, rz); box(w, fl, d, cOut, 0, fl / 2, 0, piv); scene.add(piv);
   };
-  flap(0.24, 0.055, 0, -0.11, -0.95, 0); flap(0.24, 0.055, 0, 0.11, 0.95, 0);
-  flap(0.055, 0.22, -0.12, 0, 0, 0.95); flap(0.055, 0.22, 0.12, 0, 0, -0.95);
+  flap(0.248, 0.007, 0, -0.11, -2.05, 0); flap(0.248, 0.007, 0, 0.11, 2.05, 0);
+  flap(0.007, 0.212, -0.12, 0, 0, 2.05); flap(0.007, 0.212, 0.12, 0, 0, -2.05);
 }
 
 // Gestell des Roboters
