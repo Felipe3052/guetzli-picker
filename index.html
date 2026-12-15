@@ -423,10 +423,20 @@ box(0.22, 0.24, 0.01, M(0xc41f30), BIN_X, BIN_FLOOR + 0.11, Z1 + 0.14);
 box(0.01, 0.24, 0.28, M(0xc41f30), BIN_X + 0.11, BIN_FLOOR + 0.11, Z1);
 box(0.01, 0.24, 0.28, M(0xc41f30), BIN_X - 0.11, BIN_FLOOR + 0.11, Z1);
 box(0.04, BIN_FLOOR - 0.02, 0.04, darkSteel, BIN_X, (BIN_FLOOR - 0.02) / 2, Z1);
-// Versandkarton am Ende von Band 2
-const BOX_X = 1.13, BOX_FLOOR = 0.46, BOX_CAP = 5;
+// Deckelstation (Verschliessen der Blister vor dem Karton)
+const LID_X = 0.67;
+let lidStamp;
 {
-  const cOut = M(0xc69c6d, { roughness: 0.88 }), cIn = M(0xa87e52, { roughness: 0.92 }), h = 0.17;
+  box(0.025, 0.28, 0.025, steel, LID_X, BELT_Y + 0.12, Z2 - 0.138);
+  box(0.025, 0.28, 0.025, steel, LID_X, BELT_Y + 0.12, Z2 + 0.138);
+  box(0.06, 0.025, 0.30, steel, LID_X, BELT_Y + 0.265, Z2);
+  box(0.19, 0.065, 0.17, new THREE.MeshPhysicalMaterial({ color: 0xf4f8ff, transparent: true, opacity: 0.42, roughness: 0.08, clearcoat: 1, depthWrite: false }), LID_X, BELT_Y + 0.185, Z2);
+  lidStamp = box(0.11, 0.03, 0.11, robotBlue, LID_X, BELT_Y + 0.12, Z2);
+}
+// Versandkarton am Ende von Band 2
+const BOX_X = 1.13, BOX_FLOOR = 0.43, BOX_CAP = 5;
+{
+  const cOut = M(0xc69c6d, { roughness: 0.88 }), cIn = M(0xa87e52, { roughness: 0.92 }), h = 0.21;
   box(0.26, 0.02, 0.24, darkSteel, BOX_X, BOX_FLOOR - 0.01, Z2);
   box(0.04, BOX_FLOOR - 0.02, 0.04, darkSteel, BOX_X, (BOX_FLOOR - 0.02) / 2, Z2);
   box(0.24, 0.008, 0.22, cIn, BOX_X, BOX_FLOOR + 0.004, Z2);
@@ -474,7 +484,8 @@ const lb1 = labelSprite('Band 1 · Guetzli · OZ 2/1'); lb1.position.set(-0.9, B
 const lb2 = labelSprite('Band 2 · Blister · OZ 3/3'); lb2.position.set(-0.9, BELT_Y + 0.12, Z2 + 0.1);
 const lb3 = labelSprite('Kamera', 0.22); lb3.position.set(CAM_X, BELT_Y + 0.4, Z1 + 0.02);
 const lb4 = labelSprite('Ausschuss', 0.26); lb4.position.set(BIN_X, BIN_FLOOR + 0.3, Z1);
-const lb5 = labelSprite('Karton · 0/5', 0.28); lb5.position.set(BOX_X, BOX_FLOOR + 0.27, Z2);
+const lb5 = labelSprite('Karton · 0/5', 0.28); lb5.position.set(BOX_X, BOX_FLOOR + 0.31, Z2);
+const lb6 = labelSprite('Deckel', 0.22); lb6.position.set(LID_X, BELT_Y + 0.34, Z2);
 
 /* ---------------- Guetzli ---------------- */
 // Schokoladentafel (Milchschokolade): erhöhter Rahmen, glatte Fläche, Mittelfeld mit gestepptem Rand und Schriftzug.
@@ -591,6 +602,8 @@ function detectionFrame(color) {
 /* ---------------- Blister ---------------- */
 const trayMat = new THREE.MeshPhysicalMaterial({ color: 0xefe3b8, transparent: true, opacity: 0.5, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.4 });
 const trayBadMat = new THREE.MeshPhysicalMaterial({ color: 0xff5c66, transparent: true, opacity: 0.6, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.04 });
+const lidMat = new THREE.MeshPhysicalMaterial({ color: 0xf4f8ff, transparent: true, opacity: 0.36, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.6, depthWrite: false });
+const lidRimMat = new THREE.MeshPhysicalMaterial({ color: 0xdbe4f0, transparent: true, opacity: 0.54, roughness: 0.08, clearcoat: 1, depthWrite: false });
 const SLOTS = [];
 for (const row of [-0.042, 0.042]) for (let i = 0; i < 4; i++) SLOTS.push(new V3(-0.05 + i * 0.032, 0, row));
 function makeBlister(x) {
@@ -601,8 +614,14 @@ function makeBlister(x) {
   p(0.19, 0.022, 0.004, 0, 0.011, -0.085); p(0.19, 0.022, 0.004, 0, 0.011, 0.085);
   p(0.004, 0.022, 0.17, -0.095, 0.011, 0); p(0.004, 0.022, 0.17, 0.095, 0.011, 0);
   p(0.19, 0.014, 0.008, 0, 0.007, 0);
+  const lid = new THREE.Group(); lid.visible = false;
+  const lp = (w, h, d, px, py, pz, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(px, py, pz); lid.add(m); };
+  lp(0.196, 0.003, 0.176, 0, 0.039, 0, lidMat);
+  lp(0.196, 0.018, 0.004, 0, 0.029, -0.088, lidRimMat); lp(0.196, 0.018, 0.004, 0, 0.029, 0.088, lidRimMat);
+  lp(0.004, 0.018, 0.176, -0.098, 0.029, 0, lidRimMat); lp(0.004, 0.018, 0.176, 0.098, 0.029, 0, lidRimMat);
+  g.add(lid);
   scene.add(g);
-  return { group: g, parts, slots: SLOTS.map(() => ({ filled: false, claimed: false })), checked: false, state: 'belt' };
+  return { group: g, parts, lid, lidT: 0, lidded: false, slots: SLOTS.map(() => ({ filled: false, claimed: false })), checked: false, state: 'belt' };
 }
 function slotLocal(i, tilt) {
   const s = SLOTS[i];
@@ -894,6 +913,7 @@ function step(dt) {
     blisters = blisters.filter(q => !old.includes(q));
   };
   for (const b of blisters) {
+    if (b.lidT > 0) { b.lidT = Math.max(0, b.lidT - dt / 0.18); b.lid.position.y = 0.05 * minJerk(b.lidT); }
     if (b.state === 'belt') {
       b.group.position.x += S.v2 * dt;
       if (!b.checked && b.group.position.x > 0.55) {
@@ -901,6 +921,7 @@ function step(dt) {
         if (b.slots.every(s => s.filled)) K.full++;
         else { K.part++; b.parts.forEach(p => p.material = trayBadMat); }
       }
+      if (!b.lidded && b.group.position.x >= LID_X) { b.lidded = true; b.lid.visible = true; b.lidT = 1; b.lid.position.y = 0.05; }
       if (b.group.position.x > 0.96) {
         b.state = 'drop'; b.vy = 0;
         b.tx = BOX_X + (Math.random() - 0.5) * 0.012; b.tz = Z2 + (Math.random() - 0.5) * 0.01;
@@ -908,7 +929,7 @@ function step(dt) {
     } else if (b.state === 'drop') {
       const inBox = blisters.filter(q => q.state === 'box');
       const layer = inBox.length >= BOX_CAP ? 0 : inBox.length;
-      const targetY = BOX_FLOOR + 0.008 + layer * 0.032;
+      const targetY = BOX_FLOOR + 0.008 + layer * 0.040;
       b.vy -= 9.81 * dt; b.group.position.y += b.vy * dt;
       b.group.position.x += (b.tx - b.group.position.x) * Math.min(1, 7 * dt);
       b.group.position.z += (b.tz - b.group.position.z) * Math.min(1, 7 * dt);
@@ -923,6 +944,8 @@ function step(dt) {
   const inBin = cookies.filter(c => c.state === 'bin');
   if (inBin.length > 30) { const old = inBin.slice(0, inBin.length - 30); old.forEach(c => scene.remove(c.obj)); cookies = cookies.filter(c => !old.includes(c)); }
 
+  const activeDip = Math.max(0, ...blisters.map(b => b.lidT ? Math.sin(Math.PI * b.lidT) : 0));
+  lidStamp.position.y = BELT_Y + 0.12 - 0.065 * activeDip;
   stepRobot(dt);
 
   // Verlauf: jede Sekunde ein Messpunkt (gleitendes 10-s-Fenster)
@@ -946,6 +969,7 @@ function reset() {
   Object.assign(H, { data: [], lastT: 0, lastBusy: 0, dirty: true }); trailBuf.length = 0;
   logItems = []; logEl.innerHTML = '';
   setLabel(lb5, `Karton · 0/${BOX_CAP}`);
+  lidStamp.position.y = BELT_Y + 0.12;
   for (const x of [-0.16, -0.42, -0.68, -0.94]) blisters.push(makeBlister(x));
   // Band 1 vorfüllen
   const n = Math.round(S.supply / 60 * (0.95 / S.v1) * 0.75);
@@ -1196,9 +1220,9 @@ function frame() {
   const w = stageEl.clientWidth, h = stageEl.clientHeight;
   renderer.setViewport(0, 0, w, h); renderer.setScissorTest(false);
   updateTrail(S.running);
-  [lb1, lb2, lb3, lb4, lb5].forEach(s => s.visible = S.labels);
+  [lb1, lb2, lb3, lb4, lb5, lb6].forEach(s => s.visible = S.labels);
   renderer.render(scene, camera);
-  [lb1, lb2, lb3, lb4, lb5].forEach(s => s.visible = false);
+  [lb1, lb2, lb3, lb4, lb5, lb6].forEach(s => s.visible = false);
   trail.visible = false; trailPts.visible = false; aimLine.visible = false;
   renderer.setScissorTest(true);
   renderer.setScissor(10, 10, insetW, insetH); renderer.setViewport(10, 10, insetW, insetH);
