@@ -371,14 +371,20 @@ function setRod(m, a, b) {
   m.position.copy(a).addScaledVector(_d, 0.5);
   m.scale.y = len; m.quaternion.setFromUnitVectors(UP, _d.normalize());
 }
-function labelSprite(text, scale = 0.42) {
-  const c = document.createElement('canvas'); c.width = 512; c.height = 96;
-  const g = c.getContext('2d');
+function drawLabel(c, text) {
+  const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height);
   g.fillStyle = 'rgba(255,255,255,0.92)'; roundRect(g, 4, 8, 504, 80, 18); g.fill();
   g.fillStyle = '#18202c'; g.font = '600 40px "IBM Plex Sans Condensed", Arial, sans-serif';
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 256, 50);
+}
+function labelSprite(text, scale = 0.42) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 96; drawLabel(c, text);
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false }));
-  s.scale.set(scale, scale * 96 / 512, 1); s.renderOrder = 10; scene.add(s); return s;
+  s.scale.set(scale, scale * 96 / 512, 1); s.renderOrder = 10; s.userData.canvas = c; scene.add(s); return s;
+}
+function setLabel(s, text) {
+  if (s.userData.text === text) return; s.userData.text = text;
+  drawLabel(s.userData.canvas, text); s.material.map.needsUpdate = true;
 }
 function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
 
@@ -417,6 +423,26 @@ box(0.22, 0.24, 0.01, M(0xc41f30), BIN_X, BIN_FLOOR + 0.11, Z1 + 0.14);
 box(0.01, 0.24, 0.28, M(0xc41f30), BIN_X + 0.11, BIN_FLOOR + 0.11, Z1);
 box(0.01, 0.24, 0.28, M(0xc41f30), BIN_X - 0.11, BIN_FLOOR + 0.11, Z1);
 box(0.04, BIN_FLOOR - 0.02, 0.04, darkSteel, BIN_X, (BIN_FLOOR - 0.02) / 2, Z1);
+// Versandkarton am Ende von Band 2
+const BOX_X = 1.13, BOX_FLOOR = 0.46, BOX_CAP = 5;
+{
+  const cOut = M(0xc69c6d, { roughness: 0.88 }), cIn = M(0xa87e52, { roughness: 0.92 }), h = 0.17;
+  box(0.26, 0.02, 0.24, darkSteel, BOX_X, BOX_FLOOR - 0.01, Z2);
+  box(0.04, BOX_FLOOR - 0.02, 0.04, darkSteel, BOX_X, (BOX_FLOOR - 0.02) / 2, Z2);
+  box(0.24, 0.008, 0.22, cIn, BOX_X, BOX_FLOOR + 0.004, Z2);
+  box(0.24, h, 0.008, cOut, BOX_X, BOX_FLOOR + h / 2, Z2 - 0.11);
+  box(0.24, h, 0.008, cOut, BOX_X, BOX_FLOOR + h / 2, Z2 + 0.11);
+  box(0.008, h, 0.22, cOut, BOX_X - 0.12, BOX_FLOOR + h / 2, Z2);
+  box(0.008, h, 0.22, cOut, BOX_X + 0.12, BOX_FLOOR + h / 2, Z2);
+  box(0.09, 0.05, 0.002, M(0xf2efe9, { roughness: 0.7 }), BOX_X, BOX_FLOOR + 0.09, Z2 + 0.115);
+  box(0.06, 0.008, 0.002, M(0xc41f30), BOX_X - 0.01, BOX_FLOOR + 0.10, Z2 + 0.116);
+  const flap = (w, d, px, pz, rx, rz) => {
+    const piv = new THREE.Group(); piv.position.set(BOX_X + px, BOX_FLOOR + h, Z2 + pz);
+    piv.rotation.set(rx, 0, rz); box(w, 0.005, d, cOut, 0, 0.028, 0, piv); scene.add(piv);
+  };
+  flap(0.24, 0.055, 0, -0.11, -0.95, 0); flap(0.24, 0.055, 0, 0.11, 0.95, 0);
+  flap(0.055, 0.22, -0.12, 0, 0, 0.95); flap(0.055, 0.22, 0.12, 0, 0, -0.95);
+}
 
 // Gestell des Roboters
 for (const x of [-0.6, 0.6]) for (const z of [-0.5, 0.5]) box(0.035, BASE.y + 0.14, 0.035, steel, x, (BASE.y + 0.14) / 2, z);
@@ -448,6 +474,7 @@ const lb1 = labelSprite('Band 1 · Guetzli · OZ 2/1'); lb1.position.set(-0.9, B
 const lb2 = labelSprite('Band 2 · Blister · OZ 3/3'); lb2.position.set(-0.9, BELT_Y + 0.12, Z2 + 0.1);
 const lb3 = labelSprite('Kamera', 0.22); lb3.position.set(CAM_X, BELT_Y + 0.4, Z1 + 0.02);
 const lb4 = labelSprite('Ausschuss', 0.26); lb4.position.set(BIN_X, BIN_FLOOR + 0.3, Z1);
+const lb5 = labelSprite('Karton · 0/5', 0.28); lb5.position.set(BOX_X, BOX_FLOOR + 0.27, Z2);
 
 /* ---------------- Guetzli ---------------- */
 // Schokoladentafel (Milchschokolade): erhöhter Rahmen, glatte Fläche, Mittelfeld mit gestepptem Rand und Schriftzug.
@@ -575,7 +602,7 @@ function makeBlister(x) {
   p(0.004, 0.022, 0.17, -0.095, 0.011, 0); p(0.004, 0.022, 0.17, 0.095, 0.011, 0);
   p(0.19, 0.014, 0.008, 0, 0.007, 0);
   scene.add(g);
-  return { group: g, parts, slots: SLOTS.map(() => ({ filled: false, claimed: false })), checked: false };
+  return { group: g, parts, slots: SLOTS.map(() => ({ filled: false, claimed: false })), checked: false, state: 'belt' };
 }
 function slotLocal(i, tilt) {
   const s = SLOTS[i];
@@ -861,20 +888,37 @@ function step(dt) {
       if (o.position.y <= floorY) { o.position.y = floorY; o.rotation.z = 0; c.state = 'bin'; c.binIdx = binCount++; }
     }
   }
+  const clearBox = old => {
+    old.forEach(q => scene.remove(q.group));
+    cookies = cookies.filter(c => !(c.state === 'placed' && old.includes(c.blister)));
+    blisters = blisters.filter(q => !old.includes(q));
+  };
   for (const b of blisters) {
-    b.group.position.x += S.v2 * dt;
-    if (!b.checked && b.group.position.x > 0.55) {
-      b.checked = true;
-      if (b.slots.every(s => s.filled)) K.full++;
-      else { K.part++; b.parts.forEach(p => p.material = trayBadMat); }
+    if (b.state === 'belt') {
+      b.group.position.x += S.v2 * dt;
+      if (!b.checked && b.group.position.x > 0.55) {
+        b.checked = true;
+        if (b.slots.every(s => s.filled)) K.full++;
+        else { K.part++; b.parts.forEach(p => p.material = trayBadMat); }
+      }
+      if (b.group.position.x > 0.96) {
+        b.state = 'drop'; b.vy = 0;
+        b.tx = BOX_X + (Math.random() - 0.5) * 0.012; b.tz = Z2 + (Math.random() - 0.5) * 0.01;
+      }
+    } else if (b.state === 'drop') {
+      const inBox = blisters.filter(q => q.state === 'box');
+      const layer = inBox.length >= BOX_CAP ? 0 : inBox.length;
+      const targetY = BOX_FLOOR + 0.008 + layer * 0.032;
+      b.vy -= 9.81 * dt; b.group.position.y += b.vy * dt;
+      b.group.position.x += (b.tx - b.group.position.x) * Math.min(1, 7 * dt);
+      b.group.position.z += (b.tz - b.group.position.z) * Math.min(1, 7 * dt);
+      b.group.rotation.z = -0.25 * Math.max(0, Math.min(1, (b.group.position.y - targetY) / (BELT_Y - targetY)));
+      if (b.group.position.y <= targetY) {
+        if (inBox.length >= BOX_CAP) clearBox(inBox);
+        b.group.position.set(b.tx, targetY, b.tz); b.group.rotation.z = 0; b.state = 'box';
+        setLabel(lb5, `Karton · ${blisters.filter(q => q.state === 'box').length}/${BOX_CAP}`);
+      }
     }
-  }
-  // Aufräumen
-  const gone = blisters.filter(b => b.group.position.x > 1.1);
-  if (gone.length) {
-    gone.forEach(b => scene.remove(b.group));
-    cookies = cookies.filter(c => !(c.state === 'placed' && gone.includes(c.blister)));
-    blisters = blisters.filter(b => !gone.includes(b));
   }
   const inBin = cookies.filter(c => c.state === 'bin');
   if (inBin.length > 30) { const old = inBin.slice(0, inBin.length - 30); old.forEach(c => scene.remove(c.obj)); cookies = cookies.filter(c => !old.includes(c)); }
@@ -901,6 +945,7 @@ function reset() {
   D.b1 = 0; D.b2 = 0;
   Object.assign(H, { data: [], lastT: 0, lastBusy: 0, dirty: true }); trailBuf.length = 0;
   logItems = []; logEl.innerHTML = '';
+  setLabel(lb5, `Karton · 0/${BOX_CAP}`);
   for (const x of [-0.16, -0.42, -0.68, -0.94]) blisters.push(makeBlister(x));
   // Band 1 vorfüllen
   const n = Math.round(S.supply / 60 * (0.95 / S.v1) * 0.75);
@@ -942,9 +987,9 @@ playBtn.addEventListener('click', () => setRunning(!S.running));
 $('reset').addEventListener('click', () => { reset(); setRunning(true); });
 
 const views = {
-  persp: { p: [0.75, 1.95, 2.35], t: [0, 0.86, 0] },
-  top: { p: [0.05, 2.9, 0.02], t: [0.05, BELT_Y, 0] },
-  front: { p: [0.05, 1.05, 2.15], t: [0.05, 0.95, 0] }
+  persp: { p: [0.85, 1.98, 2.52], t: [0.1, 0.84, 0] },
+  top: { p: [0.08, 2.9, 0.02], t: [0.08, BELT_Y, 0] },
+  front: { p: [0.08, 1.05, 2.28], t: [0.08, 0.93, 0] }
 };
 function setView(k) {
   camera.position.set(...views[k].p); controls.target.set(...views[k].t); controls.update();
@@ -1151,9 +1196,9 @@ function frame() {
   const w = stageEl.clientWidth, h = stageEl.clientHeight;
   renderer.setViewport(0, 0, w, h); renderer.setScissorTest(false);
   updateTrail(S.running);
-  [lb1, lb2, lb3, lb4].forEach(s => s.visible = S.labels);
+  [lb1, lb2, lb3, lb4, lb5].forEach(s => s.visible = S.labels);
   renderer.render(scene, camera);
-  [lb1, lb2, lb3, lb4].forEach(s => s.visible = false);
+  [lb1, lb2, lb3, lb4, lb5].forEach(s => s.visible = false);
   trail.visible = false; trailPts.visible = false; aimLine.visible = false;
   renderer.setScissorTest(true);
   renderer.setScissor(10, 10, insetW, insetH); renderer.setViewport(10, 10, insetW, insetH);
