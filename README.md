@@ -18,7 +18,7 @@ Es braucht keinen Build-Schritt. `index.html` im Browser öffnen oder lokal ausl
 npx serve .
 ```
 
-three.js r128 wird vom CDN geladen, deshalb braucht es eine Internetverbindung.
+three.js r128 liegt lokal in `vendor/`, die Simulation funktioniert deshalb auch offline.
 
 ## Bedienung
 

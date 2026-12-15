@@ -1,8 +1,7 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
-<title>Guetzli-Picker</title>
-<meta name="claude:viewport-fit-sides" content="cover">
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="claude:viewport-fit-sides" content="cover"><title>Guetzli-Picker</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
 <style>
 /* Layout: HMI-artige Bedienstation – 3D-Bühne links, Bedien- und Messpanel rechts (auf dem Handy darunter) */
 :root {
@@ -132,12 +131,14 @@ canvas.chart { width: 100%; height: 150px; display: block; }
   .stage { height: 58vh; min-height: 320px; }
   aside.panel { overflow: visible; }
 }
-</style>
+#theme { margin-left: auto; font-size: 12.5px; }
+</style></head><body>
 
 <div class="app">
   <header class="top">
     <h1>Guetzli-<span>Picker</span></h1>
     <p class="sub">Delta-Roboter sortiert Choco Petit Beurre lagerichtig in Blister · OZ 2/1 → 3/3</p>
+    <button id="theme" type="button" aria-label="Farbschema umschalten">Dunkel</button>
   </header>
   <main class="grid">
     <section class="stage" id="stage" aria-label="3D-Simulation der Roboterzelle">
@@ -246,8 +247,8 @@ canvas.chart { width: 100%; height: 150px; display: block; }
   </main>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="vendor/three.min.js"></script>
+<script src="vendor/OrbitControls.js"></script>
 <script>
 (() => {
 'use strict';
@@ -728,15 +729,23 @@ function spawnCookie() {
 
 function tryStartCycle() {
   const f = S.speed;
+  const tilt = S.tilt * DEG;
   const tPick = (0.32 + 0.07) / f, tPlace = (0.32 + 0.07 + 0.05 + 0.07 + 0.36 + 0.07) / f;
+  const tPlaceEnd = tPlace + 0.05 / f;
   // freier Blisterplatz
   let slot = null;
+  const placeOff = toolOffset(PSI_PLACE, tilt);
   for (const b of [...blisters].sort((a, c) => c.group.position.x - a.group.position.x)) {
     if (b.checked) continue;
     const i = b.slots.findIndex(s => !s.filled && !s.claimed);
     if (i < 0) continue;
-    const xs = b.group.position.x + SLOTS[i].x + S.v2 * tPlace;
-    if (xs > -0.32 && xs < 0.33 && b.group.position.x + SLOTS[i].x > -0.4) { slot = { b, i }; break; }
+    const sl = slotLocal(i, tilt);
+    const xs = b.group.position.x + sl.x + S.v2 * tPlace;
+    const xsEnd = b.group.position.x + sl.x + S.v2 * tPlaceEnd;
+    if (xs <= -0.32 || xs >= 0.33 || b.group.position.x + sl.x <= -0.4) continue;
+    if (!ik(new V3(xs, BELT_Y + sl.y, Z2 + sl.z).sub(placeOff))) continue;
+    if (!ik(new V3(xsEnd, BELT_Y + sl.y, Z2 + sl.z).sub(placeOff))) continue;
+    slot = { b, i }; break;
   }
   if (!slot) { R.status = 'Wartet auf leeren Blister'; R.wait = true; return; }
   // Guetzli (am weitesten stromabwärts zuerst)
@@ -752,7 +761,6 @@ function tryStartCycle() {
   R.wait = false;
   const c = best, b = slot.b, si = slot.i;
   c.claimed = true; b.slots[si].claimed = true;
-  const tilt = S.tilt * DEG;
   const yawPick = R.yaw + wrap(c.yaw - R.yaw);
   const turn = wrap(PSI_PLACE - c.yaw);
   const yawPlace = yawPick + turn;
@@ -944,6 +952,23 @@ function setView(k) {
 }
 for (const v of Object.keys(views)) $('v-' + v).addEventListener('click', () => setView(v));
 setView('persp');
+
+const themeBtn = $('theme');
+function isDark() {
+  const t = document.documentElement.dataset.theme;
+  return t ? t === 'dark' : (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+}
+function syncThemeBtn() {
+  const dark = isDark();
+  themeBtn.textContent = dark ? 'Hell' : 'Dunkel';
+  themeBtn.setAttribute('aria-pressed', String(dark));
+}
+themeBtn.addEventListener('click', () => {
+  document.documentElement.dataset.theme = isDark() ? 'light' : 'dark';
+  syncThemeBtn();
+});
+try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncThemeBtn); } catch (e) {}
+syncThemeBtn();
 
 let insetW = 220, insetH = 165;
 function resize() {
