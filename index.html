@@ -1065,6 +1065,8 @@ function tryStartCycle() {
       R.vac = false; b.group.attach(c.obj); b.group.remove(mPlace);
       c.obj.position.copy(slotLocal(si, tilt)); c.obj.rotation.set(tilt, PSI_PLACE, 0, 'YXZ');
       c.state = 'placed'; c.blister = b; b.slots[si].filled = true; K.placed++; K.times.push(simT);
+      // nur das längste Auswertefenster (30 s) behalten, sonst wächst die Liste unbegrenzt
+      while (K.times[0] < simT - 30) K.times.shift();
     } },
     { dur: 0.06 / f, rel: hover, vx: () => S.v2, w: [0, 1], sync: true, st: 'Löst sich vom Blister' }
   ];
