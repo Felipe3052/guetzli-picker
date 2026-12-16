@@ -4,7 +4,7 @@ Interaktive 3D-Simulation einer Roboterzelle: Ein Delta-Roboter sortiert Choco-P
 
 ## Funktionen
 
-- **3D-Zelle** (three.js): zwei Förderbänder, Kamera mit Bildverarbeitung, Delta-Roboter mit Drehachse und Schwenkmodul, Ausschussbehälter
+- **3D-Zelle** (three.js): zwei Förderbänder mit Antrieben, Kamera mit Ringlicht & Vision-HUD, Delta-Roboter mit Faltenbalg-Sauger und Vakuumschlauch, Deckelstation, Versandkarton, Schaltschrank mit Signalsäule, Ausschussbehälter
 - **Rückwärtstransformation**: geschlossene Lösung der Parallelkinematik, Achswerte live angezeigt
 - **Conveyor Tracking**: Greifen und Ablegen laufen synchron mit dem Band, die TCP-Bahn wird eingeblendet
 - **Leistungskennzahlen**: Picks/min, volle bzw. unvollständige Blister, Bruch, verpasste Guetzli, Verlaufsdiagramm
@@ -23,5 +23,5 @@ three.js r128 liegt lokal in `vendor/`, die Simulation funktioniert deshalb auch
 ## Bedienung
 
 - Regler rechts: Robotergeschwindigkeit, Zufuhr, Bandgeschwindigkeiten, Bruchanteil, Ablagewinkel
-- Ansichten: Perspektive, Draufsicht, Front; mit der Maus drehen und zoomen
+- Ansichten: Perspektive, Nahaufnahme, Draufsicht, Front, Rundflug; mit der Maus drehen und zoomen
 - Unten links: Kamerabild der Bildverarbeitung
