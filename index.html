@@ -855,8 +855,13 @@ const andon = { r: M(0x55161b, { roughness: 0.3, emissive: 0xff2a38, emissiveInt
 
 // Kamera + LED-Ringlicht + Sichtfeld + Scanlinie
 box(0.09, 0.05, 0.07, M(0x22272f), CAM_X, BELT_Y + 0.32, Z1);
-box(0.02, 0.36, 0.02, steel, CAM_X, BELT_Y + 0.5, Z1 - 0.15);
-box(0.02, 0.02, 0.15, steel, CAM_X, BELT_Y + 0.33, Z1 - 0.075);
+// Kamerahalter: 20er-Profil, mit Klemmstück an der äusseren Bandwange von Band 1 verschraubt
+{
+  const zPost = Z1 - 0.14 - 0.02 - 0.016, y0 = BELT_Y - 0.03, y1 = BELT_Y + 0.345;
+  box(0.04, 0.05, 0.008, capMat, CAM_X, BELT_Y - 0.012, Z1 - 0.164);   // Klemmstück in der Profilnut
+  alu(0.02, y1 - y0, 'y', CAM_X, (y0 + y1) / 2, zPost);
+  alu(0.02, Z1 - zPost + 0.01, 'z', CAM_X, BELT_Y + 0.335, (zPost + Z1) / 2 + 0.005);
+}
 const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.02, 16), M(0x6fb7ff, { emissive: 0x1d5f99, emissiveIntensity: 0.6 }));
 lens.position.set(CAM_X, BELT_Y + 0.29, Z1); scene.add(lens);
 const ringMat = M(0xffffff, { roughness: 0.2, emissive: 0xdbeafe, emissiveIntensity: 0.7 });
