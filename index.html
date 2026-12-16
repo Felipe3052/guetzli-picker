@@ -556,8 +556,19 @@ let lidStamp;
   }
   lidStamp = box(0.11, 0.03, 0.11, robotBlue, LID_X, BELT_Y + 0.12, Z2);
 }
-// Versandkarton am Ende von Band 2 (Wellpappe mit Versandetikett)
-const BOX_X = 1.13, BOX_FLOOR = 0.43, BOX_CAP = 5;
+// Versandkarton am Ende von Band 2 (Wellpappe mit Versandetikett) und Kartonwechsel:
+// Der volle Karton wird verschlossen (Innen-, dann Aussenklappen), läuft über die Abführ-Rollenbahn
+// durch den Klebebandkopf und bleibt abholbereit stehen. Ein Leerkarton wird vorne aufgerichtet und
+// über die Zuführ-Rollenbahn quer eingeschoben. Solange kein Karton bereit ist, stauen sich die
+// Blister am Stopper am Ende von Band 2.
+const BOX_X = 1.13, BOX_FLOOR = 0.43, BOX_CAP = 5, BOX_H = 0.23;
+const FEED_Z = Z2 + 0.5;            // Warteplatz Leerkarton (Zuführung von vorn)
+const OUT_X = BOX_X + 0.72;         // Abholplatz voller Karton
+const TAPE_X = BOX_X + 0.36;        // Klebebandkopf über der Abführ-Rollenbahn
+const CT = { close: 1.0, out: 1.8, in: 1.0, erect: 0.8 };   // Dauern Kartonwechsel [s]
+const FLAP_OPEN = 2.05;
+let cartons = [];
+const ctx = {};
 {
   const kraftTex = canvasTex(128, 128, (g, w, h) => {
     g.fillStyle = '#c59b6d'; g.fillRect(0, 0, w, h);
@@ -575,22 +586,124 @@ const BOX_X = 1.13, BOX_FLOOR = 0.43, BOX_CAP = 5;
     for (let x = 14; x < 170; x += 5) g.fillRect(x, 102, (x * 7) % 3 + 1, 24);
   });
   labelTex.wrapS = labelTex.wrapT = THREE.ClampToEdgeWrapping;
-  const cOut = new THREE.MeshStandardMaterial({ map: kraftTex, roughness: 0.86 });
-  const cIn = M(0xa87e52, { roughness: 0.92 }), h = 0.22, fl = 0.06;
+  ctx.out = new THREE.MeshStandardMaterial({ map: kraftTex, roughness: 0.86 });
+  ctx.in = M(0xa87e52, { roughness: 0.92 });
+  ctx.label = new THREE.MeshStandardMaterial({ map: labelTex, roughness: 0.6 });
+  ctx.tape = new THREE.MeshStandardMaterial({ color: 0xd8b77f, roughness: 0.3, transparent: true, opacity: 0.88 });
+  // Packplatz (Tisch unter dem Bandende)
   box(0.26, 0.02, 0.24, darkSteel, BOX_X, BOX_FLOOR - 0.01, Z2);
   box(0.04, BOX_FLOOR - 0.02, 0.04, darkSteel, BOX_X, (BOX_FLOOR - 0.02) / 2, Z2);
-  box(0.248, 0.008, 0.228, cIn, BOX_X, BOX_FLOOR + 0.004, Z2);
-  box(0.248, h, 0.008, cOut, BOX_X, BOX_FLOOR + h / 2, Z2 - 0.11);
-  box(0.248, h, 0.008, cOut, BOX_X, BOX_FLOOR + h / 2, Z2 + 0.11);
-  box(0.008, h, 0.212, cOut, BOX_X - 0.12, BOX_FLOOR + h / 2, Z2);
-  box(0.008, h, 0.212, cOut, BOX_X + 0.12, BOX_FLOOR + h / 2, Z2);
-  box(0.11, 0.06, 0.002, new THREE.MeshStandardMaterial({ map: labelTex, roughness: 0.6 }), BOX_X, BOX_FLOOR + 0.095, Z2 + 0.115);
-  const flap = (w, d, px, pz, rx, rz) => {
-    const piv = new THREE.Group(); piv.position.set(BOX_X + px, BOX_FLOOR + h - 0.002, Z2 + pz);
-    piv.rotation.set(rx, 0, rz); box(w, fl, d, cOut, 0, fl / 2, 0, piv); scene.add(piv);
+  // Rollenbahn: Oberkante der Rollen = BOX_FLOOR; along = 'x' oder 'z'
+  const rollerGeo = new THREE.CylinderGeometry(0.013, 0.013, 1, 14);
+  const rollerTrack = (along, a0, a1, c) => {
+    const len = a1 - a0, mid = (a0 + a1) / 2, W = 0.27, y = BOX_FLOOR - 0.013;
+    const at = (a, o) => along === 'x' ? [a, o] : [o, a];
+    for (const s of [-1, 1]) {   // Seitenwangen und Beine
+      const [x, z] = at(mid, c + s * W / 2);
+      box(along === 'x' ? len : 0.012, 0.04, along === 'x' ? 0.012 : len, steel, x, y - 0.006, z);
+      for (const a of [a0 + 0.04, a1 - 0.04]) { const [lx, lz] = at(a, c + s * (W / 2 - 0.02)); box(0.03, y - 0.03, 0.03, darkSteel, lx, (y - 0.03) / 2, lz); }
+    }
+    for (let a = a0 + 0.025; a < a1; a += 0.05) {
+      const r = new THREE.Mesh(rollerGeo, steel); r.scale.y = W - 0.014; r.castShadow = true; r.receiveShadow = true;
+      if (along === 'x') r.rotation.x = Math.PI / 2; else r.rotation.z = Math.PI / 2;
+      const [x, z] = at(a, c); r.position.set(x, y, z); scene.add(r);
+    }
   };
-  flap(0.248, 0.007, 0, -0.11, -2.05, 0); flap(0.248, 0.007, 0, 0.11, 2.05, 0);
-  flap(0.007, 0.212, -0.12, 0, 0, 2.05); flap(0.007, 0.212, 0.12, 0, 0, -2.05);
+  rollerTrack('x', BOX_X + 0.135, OUT_X + 0.16, Z2);      // Abführung voller Karton
+  rollerTrack('z', Z2 + 0.125, FEED_Z + 0.16, BOX_X);     // Zuführung Leerkarton
+  // Klebebandkopf (Portal über der Abführung) mit Klebebandrolle
+  const topY = BOX_FLOOR + BOX_H;
+  for (const s of [-1, 1]) box(0.03, topY + 0.13, 0.03, steel, TAPE_X, (topY + 0.13) / 2, Z2 + s * 0.16);
+  box(0.05, 0.03, 0.35, steel, TAPE_X, topY + 0.13, Z2);
+  box(0.12, 0.05, 0.07, robotBlue, TAPE_X, topY + 0.09, Z2);
+  box(0.13, 0.008, 0.06, darkSteel, TAPE_X, topY + 0.016, Z2);   // Andruckschuh
+  ctx.roll = new THREE.Group(); ctx.roll.position.set(TAPE_X - 0.075, topY + 0.07, Z2); scene.add(ctx.roll);
+  const rollMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.05, 24), ctx.tape);
+  rollMesh.rotation.x = Math.PI / 2; rollMesh.castShadow = true; ctx.roll.add(rollMesh);
+  box(0.02, 0.003, 0.052, darkSteel, 0.03, 0, 0, ctx.roll);    // Markierung, damit das Drehen sichtbar ist
+  // Magazin mit flachgelegten Kartonzuschnitten neben der Zuführung
+  box(0.03, 0.34, 0.03, darkSteel, BOX_X + 0.31, 0.17, FEED_Z);
+  box(0.3, 0.015, 0.26, darkSteel, BOX_X + 0.31, 0.345, FEED_Z);
+  for (let i = 0; i < 7; i++) box(0.28, 0.006, 0.24, ctx.out, BOX_X + 0.31 + (i % 2) * 0.004, 0.356 + i * 0.0065, FEED_Z + (i % 3 - 1) * 0.003);
+}
+// Karton als Gruppe (Ursprung = Bodenmitte), damit er samt Inhalt verschoben werden kann
+function makeCarton(x, z, st) {
+  const g = new THREE.Group(), h = BOX_H; g.position.set(x, BOX_FLOOR, z);
+  box(0.248, 0.008, 0.228, ctx.in, 0, 0.004, 0, g);
+  box(0.248, h, 0.008, ctx.out, 0, h / 2, -0.11, g);
+  box(0.248, h, 0.008, ctx.out, 0, h / 2, 0.11, g);
+  box(0.008, h, 0.212, ctx.out, -0.12, h / 2, 0, g);
+  box(0.008, h, 0.212, ctx.out, 0.12, h / 2, 0, g);
+  box(0.11, 0.06, 0.002, ctx.label, 0, 0.095, 0.115, g);
+  const flaps = [];
+  const flap = (w, len, d, px, py, pz, axis, open, closed) => {
+    const piv = new THREE.Group(); piv.position.set(px, py, pz);
+    box(w, len, d, ctx.out, 0, len / 2, 0, piv); g.add(piv);
+    flaps.push({ piv, axis, open, closed });
+  };
+  // Innenklappen an den Stirnseiten falten zuerst, die Aussenklappen treffen sich darüber in der Mitte
+  flap(0.007, 0.06, 0.212, -0.12, h - 0.002, 0, 'z', FLAP_OPEN, -Math.PI / 2);
+  flap(0.007, 0.06, 0.212, 0.12, h - 0.002, 0, 'z', -FLAP_OPEN, Math.PI / 2);
+  flap(0.248, 0.11, 0.007, 0, h + 0.004, -0.11, 'x', -FLAP_OPEN, Math.PI / 2);
+  flap(0.248, 0.11, 0.007, 0, h + 0.004, 0.11, 'x', FLAP_OPEN, -Math.PI / 2);
+  // Klebeband auf der Mittelnaht (Länge wächst beim Durchlauf unter dem Kopf) und Laschen an den Stirnseiten
+  const tape = box(1, 0.0012, 0.048, ctx.tape, 0, h + 0.0082, 0, g); tape.castShadow = false;
+  const tabs = [-1, 1].map(s => { const t = box(0.0012, 0.05, 0.048, ctx.tape, s * 0.1248, h - 0.017, 0, g); t.castShadow = false; return t; });
+  scene.add(g);
+  const c = { g, flaps, tape, tabs, st, t: 0, count: 0, reserved: 0, blisters: [] };
+  setFlaps(c, 0, 0); setTape(c);
+  if (st === 'erect') g.scale.y = 0.04;
+  return c;
+}
+function setFlaps(c, uIn, uOut) {
+  c.flaps.forEach((f, i) => {
+    const u = Math.max(0, Math.min(1, i < 2 ? uIn : uOut));
+    f.piv.rotation[f.axis] = f.open + (f.closed - f.open) * minJerk(u);
+  });
+}
+// Klebeband: bedeckt den Teil des Kartons, der den Kopf schon passiert hat (Karton läuft in +x)
+function setTape(c) {
+  const rel = c.st === 'out' || c.st === 'shipped' ? TAPE_X - c.g.position.x : 1;
+  const xa = Math.max(-0.124, Math.min(0.124, rel)), len = 0.124 - xa;
+  c.tape.visible = len > 0.001; c.tape.scale.x = Math.max(len, 0.001); c.tape.position.x = xa + len / 2;
+  c.tabs[1].visible = rel < 0.124; c.tabs[0].visible = rel < -0.124;
+}
+function removeCarton(c) {
+  scene.remove(c.g);
+  cookies = cookies.filter(k => !(k.state === 'placed' && c.blisters.includes(k.blister)));
+  blisters = blisters.filter(q => !c.blisters.includes(q));
+  cartons = cartons.filter(o => o !== c);
+}
+function stepCartons(dt) {
+  for (const c of [...cartons]) {
+    if (c.st === 'erect') {
+      c.t = Math.min(1, c.t + dt / CT.erect); c.g.scale.y = 0.04 + 0.96 * minJerk(c.t);
+      if (c.t === 1) c.st = 'wait';
+    } else if (c.st === 'close') {
+      c.t = Math.min(1, c.t + dt / CT.close); setFlaps(c, c.t / 0.55, (c.t - 0.4) / 0.6);
+      if (c.t === 1) {
+        c.st = 'out'; c.t = 0;
+        cartons.filter(o => o.st === 'shipped').forEach(removeCarton);   // vorheriger Karton wurde abgeholt
+        K.cartons++; log(`Karton ${K.cartons} verschlossen → zukleben und ausschleusen`);
+      }
+    } else if (c.st === 'out') {
+      const x0 = c.g.position.x;
+      c.t = Math.min(1, c.t + dt / CT.out); c.g.position.x = BOX_X + (OUT_X - BOX_X) * minJerk(c.t);
+      const rel = TAPE_X - c.g.position.x;
+      if (rel > -0.124 && rel < 0.124) ctx.roll.rotation.z -= (c.g.position.x - x0) / 0.035;
+      setTape(c);
+      if (c.t === 1) c.st = 'shipped';
+    } else if (c.st === 'in') {
+      c.t = Math.min(1, c.t + dt / CT.in); c.g.position.z = FEED_Z + (Z2 - FEED_Z) * minJerk(c.t);
+      if (c.t === 1) { c.st = 'fill'; cartons.push(makeCarton(BOX_X, FEED_Z, 'erect')); }
+    }
+  }
+  // Leerkarton einschieben, sobald der Packplatz frei ist
+  const nx = cartons.find(c => c.st === 'wait');
+  const busy = cartons.some(c => c.st === 'fill' || c.st === 'close' || c.st === 'in' || (c.st === 'out' && c.g.position.x < BOX_X + 0.27));
+  if (nx && !busy) { nx.st = 'in'; nx.t = 0; }
+  const cur = cartons.find(c => c.st === 'fill' || c.st === 'close');
+  setLabel(lb5, !cur ? 'Kartonwechsel …' : cur.st === 'close' ? 'Karton wird verschlossen' : `Karton · ${cur.count}/${BOX_CAP}`);
 }
 
 // Gestell des Roboters
@@ -663,7 +776,7 @@ const lb1 = labelSprite('Band 1 · Guetzli · OZ 2/1'); lb1.position.set(-0.9, B
 const lb2 = labelSprite('Band 2 · Blister · OZ 3/3'); lb2.position.set(-0.9, BELT_Y + 0.12, Z2 + 0.1);
 const lb3 = labelSprite('Kamera', 0.22); lb3.position.set(CAM_X, BELT_Y + 0.4, Z1 + 0.02);
 const lb4 = labelSprite('Ausschuss', 0.26); lb4.position.set(BIN_X, BIN_FLOOR + 0.3, Z1);
-const lb5 = labelSprite('Karton · 0/5', 0.28); lb5.position.set(BOX_X, BOX_FLOOR + 0.31, Z2);
+const lb5 = labelSprite('Karton · 0/5', 0.28); lb5.position.set(BOX_X, BOX_FLOOR + 0.34, Z2);
 const lb6 = labelSprite('Deckel', 0.22); lb6.position.set(LID_X, BELT_Y + 0.34, Z2);
 
 /* ---------------- Guetzli ---------------- */
@@ -983,7 +1096,7 @@ function poseRobot() {
 
 /* ---------------- Zustand ---------------- */
 let cookies = [], blisters = [], simT = 0, acc = 0, nextId = 1, binCount = 0;
-const K = { placed: 0, full: 0, part: 0, broken: 0, missed: 0, times: [] };
+const K = { placed: 0, full: 0, part: 0, broken: 0, missed: 0, cartons: 0, times: [] };
 const logEl = $('log'); let logItems = [];
 function log(text, bad) {
   logItems.unshift({ text, bad }); logItems = logItems.slice(0, 7);
@@ -1139,18 +1252,17 @@ function step(dt) {
       if (o.position.y <= floorY) { o.position.y = floorY; o.rotation.z = 0; c.state = 'bin'; c.binIdx = binCount++; }
     }
   }
-  const clearBox = old => {
-    old.forEach(q => scene.remove(q.group));
-    cookies = cookies.filter(c => !(c.state === 'placed' && old.includes(c.blister)));
-    blisters = blisters.filter(q => !old.includes(q));
-  };
-  for (const b of blisters) {
+  // Ist ein Karton bereit, fällt der Blister am Bandende hinein; sonst staut er sich am Stopper
+  const ready = cartons.find(c => c.st === 'fill' && c.reserved < BOX_CAP);
+  let hold = ready ? Infinity : 0.96;
+  for (const b of [...blisters]) {
     if (b.lidT > 0) {
       b.lidT = Math.max(0, b.lidT - dt / 0.18); b.lid.position.y = 0.05 * minJerk(b.lidT);
       if (b.lidT === 0) cookies.forEach(c => { if (c.blister === b) c.obj.visible = false; });
     }
     if (b.state === 'belt') {
-      b.group.position.x += S.v2 * dt;
+      b.group.position.x = Math.min(b.group.position.x + S.v2 * dt, hold);
+      hold = b.group.position.x - 0.205;   // nachfolgende Blister stauen dahinter auf
       if (!b.checked && b.group.position.x > 0.55) {
         b.checked = true; b.full = b.slots.every(s => s.filled);
         if (b.full) K.full++;
@@ -1160,22 +1272,20 @@ function step(dt) {
         b.lidded = true;
         if (b.full) { b.lid.visible = true; b.lidT = 1; b.lid.position.y = 0.05; }
       }
-      if (b.group.position.x > 0.96) {
-        b.state = 'drop'; b.vy = 0;
+      if (b.group.position.x > 0.96 && ready && ready.reserved < BOX_CAP) {
+        b.state = 'drop'; b.vy = 0; b.carton = ready; b.layer = ready.reserved++;
         b.tx = BOX_X + (Math.random() - 0.5) * 0.012; b.tz = Z2 + (Math.random() - 0.5) * 0.01;
       }
     } else if (b.state === 'drop') {
-      const inBox = blisters.filter(q => q.state === 'box');
-      const layer = inBox.length >= BOX_CAP ? 0 : inBox.length;
-      const targetY = BOX_FLOOR + 0.008 + layer * 0.042;
+      const c = b.carton, targetY = BOX_FLOOR + 0.008 + b.layer * 0.042;
       b.vy -= 9.81 * dt; b.group.position.y += b.vy * dt;
       b.group.position.x += (b.tx - b.group.position.x) * Math.min(1, 7 * dt);
       b.group.position.z += (b.tz - b.group.position.z) * Math.min(1, 7 * dt);
       b.group.rotation.z = -0.25 * Math.max(0, Math.min(1, (b.group.position.y - targetY) / (BELT_Y - targetY)));
       if (b.group.position.y <= targetY) {
-        if (inBox.length >= BOX_CAP) clearBox(inBox);
         b.group.position.set(b.tx, targetY, b.tz); b.group.rotation.z = 0; b.state = 'box';
-        setLabel(lb5, `Karton · ${blisters.filter(q => q.state === 'box').length}/${BOX_CAP}`);
+        c.g.attach(b.group); c.blisters.push(b); c.count++;   // Blister fährt ab jetzt mit dem Karton mit
+        if (c.count >= BOX_CAP) { c.st = 'close'; c.t = 0; }
       }
     }
   }
@@ -1186,6 +1296,7 @@ function step(dt) {
   andon.alertT = Math.max(0, andon.alertT - dt);
   const activeDip = Math.max(0, ...blisters.map(b => b.lidT ? Math.sin(Math.PI * b.lidT) : 0));
   lidStamp.position.y = BELT_Y + 0.12 - 0.065 * activeDip;
+  stepCartons(dt);
   stepRobot(dt);
 
   // Verlauf: jede Sekunde ein Messpunkt (gleitendes 10-s-Fenster)
@@ -1203,7 +1314,9 @@ function reset() {
   cookies.forEach(c => { if (c.obj.parent) c.obj.parent.remove(c.obj); });
   blisters.forEach(b => scene.remove(b.group));
   cookies = []; blisters = []; simT = 0; acc = 0; nextId = 1; binCount = 0;
-  Object.assign(K, { placed: 0, full: 0, part: 0, broken: 0, missed: 0, times: [] });
+  Object.assign(K, { placed: 0, full: 0, part: 0, broken: 0, missed: 0, cartons: 0, times: [] });
+  cartons.forEach(c => scene.remove(c.g));
+  cartons = [makeCarton(BOX_X, Z2, 'fill'), makeCarton(BOX_X, FEED_Z, 'wait')];
   Object.assign(R, { seg: null, queue: [], vac: false, yaw: 0, tilt: 0, busy: 0, w1: 0, w2: 0, aim: null }); R.P.set(0, BELT_Y + 0.2, 0);
   D.b1 = 0; D.b2 = 0;
   Object.assign(H, { data: [], lastT: 0, lastBusy: 0, dirty: true }); trailBuf.length = 0;
