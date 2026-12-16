@@ -448,14 +448,112 @@ box(0.22, 0.24, 0.01, M(0xc41f30), BIN_X, BIN_FLOOR + 0.11, Z1 + 0.14);
 box(0.01, 0.24, 0.28, M(0xc41f30), BIN_X + 0.11, BIN_FLOOR + 0.11, Z1);
 box(0.01, 0.24, 0.28, M(0xc41f30), BIN_X - 0.11, BIN_FLOOR + 0.11, Z1);
 box(0.04, BIN_FLOOR - 0.02, 0.04, darkSteel, BIN_X, (BIN_FLOOR - 0.02) / 2, Z1);
-// Deckelstation (Verschliessen der Blister vor dem Karton)
+// Originalgetreues Wernli-Verpackungsdesign (weiss/rot, gezacktes Biscuit-Wappen, Guetzli-Motiv, Qualite Suisse)
+function drawWernliBadge(g, cx, cy, w, h, rot) {
+  g.save(); g.translate(cx, cy); g.rotate(rot);
+  g.fillStyle = '#d81320';
+  roundRect(g, -w / 2, -h / 2, w, h, 5); g.fill();
+  // Weisse Halbkreis-Kerben rundum (Petit-Beurre-Zackenrand des Wernli-Logos)
+  g.fillStyle = '#fbfbfa';
+  const r = Math.max(2.2, h * 0.068);
+  const nx = Math.max(4, Math.round(w / (r * 2.5))), ny = Math.max(3, Math.round(h / (r * 2.5)));
+  for (let i = 0; i < nx; i++) {
+    const x = -w / 2 + (i + 0.5) * (w / nx);
+    g.beginPath(); g.arc(x, -h / 2, r, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(x, h / 2, r, 0, Math.PI * 2); g.fill();
+  }
+  for (let i = 0; i < ny; i++) {
+    const y = -h / 2 + (i + 0.5) * (h / ny);
+    g.beginPath(); g.arc(-w / 2, y, r, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(w / 2, y, r, 0, Math.PI * 2); g.fill();
+  }
+  g.fillStyle = '#ffffff';
+  g.font = `italic 700 ${Math.round(h * 0.54)}px "Brush Script MT", "Segoe Script", Georgia, serif`;
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('Wernli', 0, 2);
+  g.restore();
+}
+function drawMiniCookie(g, cx, cy, w, h, rot) {
+  g.save(); g.translate(cx, cy); g.rotate(rot);
+  g.fillStyle = 'rgba(40,20,5,0.16)'; roundRect(g, -w / 2 + 5, -h / 2 + 8, w, h, 12); g.fill();
+  // Buttergelbes gezacktes Biscuit
+  g.fillStyle = '#dfa855'; roundRect(g, -w / 2, -h / 2, w, h, 10); g.fill();
+  g.fillStyle = '#ecc074';
+  const sr = 5.5;
+  for (let x = -w / 2 + 9; x <= w / 2 - 9; x += 12) {
+    g.beginPath(); g.arc(x, -h / 2 + 1, sr, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(x, h / 2 - 1, sr, 0, Math.PI * 2); g.fill();
+  }
+  for (let y = -h / 2 + 9; y <= h / 2 - 9; y += 12) {
+    g.beginPath(); g.arc(-w / 2 + 1, y, sr, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(w / 2 - 1, y, sr, 0, Math.PI * 2); g.fill();
+  }
+  // Milchschokoladen-Tafel
+  const cw = w * 0.84, ch = h * 0.82;
+  g.fillStyle = '#7b4927'; roundRect(g, -cw / 2, -ch / 2, cw, ch, 7); g.fill();
+  g.strokeStyle = '#9b663f'; g.lineWidth = 5; roundRect(g, -cw / 2 + 4, -ch / 2 + 4, cw - 8, ch - 8, 5); g.stroke();
+  g.strokeStyle = '#63371b'; g.lineWidth = 1.5; g.strokeRect(-cw * 0.28, -ch * 0.24, cw * 0.56, ch * 0.48);
+  g.fillStyle = '#a47049'; g.font = `italic 700 ${Math.round(ch * 0.27)}px Georgia, serif`;
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Wernli', 0, 1);
+  g.restore();
+}
+const packTopTex = canvasTex(512, 460, (g, w, h) => {
+  g.fillStyle = '#fbfbfa'; g.fillRect(0, 0, w, h);
+  // Linkes rotes Markendrittel wie beim Original
+  const rw = Math.round(w * 0.33);
+  g.fillStyle = '#d81320'; g.fillRect(0, 0, rw, h);
+  g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = '700 44px Georgia, "Times New Roman", serif'; g.fillText('Choco', rw * 0.5, h * 0.34);
+  g.font = '700 35px Georgia, "Times New Roman", serif'; g.fillText('Petit', rw * 0.5, h * 0.47);
+  g.font = '700 44px Georgia, "Times New Roman", serif'; g.fillText('Beurre', rw * 0.5, h * 0.60);
+  g.font = 'italic 24px Georgia, "Times New Roman", serif'; g.fillText('au lait', rw * 0.5, h * 0.74);
+  // Zwei schraeg liegende Choco-Petit-Beurre-Guetzli in der Mitte
+  drawMiniCookie(g, w * 0.46, h * 0.40, 128, 98, -0.95);
+  drawMiniCookie(g, w * 0.58, h * 0.53, 146, 110, 0.58);
+  // Kleine Schoggilocken
+  g.fillStyle = '#6e3f20';
+  g.beginPath(); g.ellipse(w * 0.45, h * 0.72, 11, 6, 0.5, 0, 7); g.fill();
+  g.beginPath(); g.ellipse(w * 0.48, h * 0.76, 13, 6, -0.4, 0, 7); g.fill();
+  // Rechts oben: gezacktes rotes Wernli-Logo
+  drawWernliBadge(g, w * 0.83, h * 0.30, 124, 74, -0.26);
+  // Rechts unten: QUALITE [+] SUISSE
+  g.fillStyle = '#18202c'; g.font = '600 13px "IBM Plex Sans", Arial, sans-serif';
+  g.textAlign = 'right'; g.fillText('QUALITÉ', w * 0.81, h * 0.89);
+  g.fillStyle = '#d81320'; g.fillRect(w * 0.822, h * 0.89 - 7, 14, 14);
+  g.fillStyle = '#ffffff'; g.fillRect(w * 0.822 + 6, h * 0.89 - 5, 2, 10); g.fillRect(w * 0.822 + 2, h * 0.89 - 1, 10, 2);
+  g.fillStyle = '#18202c'; g.textAlign = 'left'; g.fillText('SUISSE', w * 0.865, h * 0.89);
+  // Dezente Folien-Glanzkante rundum
+  g.strokeStyle = 'rgba(0,0,0,0.07)'; g.lineWidth = 4; g.strokeRect(2, 2, w - 4, h - 4);
+});
+const packSideTex = canvasTex(512, 96, (g, w, h) => {
+  const rw = Math.round(w * 0.33);
+  g.fillStyle = '#f5f5f3'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#d81320'; g.fillRect(0, 0, rw, h);
+  g.fillStyle = '#d81320'; g.font = '700 24px Georgia, serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
+  g.fillText('Choco Petit Beurre', rw + 16, h * 0.40);
+  g.fillStyle = '#18202c'; g.font = 'italic 19px Georgia, serif'; g.fillText('au lait', rw + 242, h * 0.40);
+  g.fillStyle = '#5a6474'; g.font = '12px "IBM Plex Sans", Arial, sans-serif';
+  g.fillText('Knuspriges Biscuit mit Schweizer Milchschokolade', rw + 16, h * 0.73);
+  drawWernliBadge(g, w - 42, h * 0.50, 62, 36, -0.15);
+});
+[packTopTex, packSideTex].forEach(t => { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; });
+const packTopMat = new THREE.MeshPhysicalMaterial({ map: packTopTex, roughness: 0.24, clearcoat: 0.45, clearcoatRoughness: 0.2 });
+const packSideMat = new THREE.MeshPhysicalMaterial({ map: packSideTex, roughness: 0.26, clearcoat: 0.4, clearcoatRoughness: 0.22 });
+const packRedMat = new THREE.MeshPhysicalMaterial({ color: 0xc9111d, roughness: 0.28, clearcoat: 0.35 });
+const packWhiteMat = new THREE.MeshPhysicalMaterial({ color: 0xf7f7f5, roughness: 0.28, clearcoat: 0.35 });
+// Reihenfolge BoxGeometry-Faces: +X (rechts/weiss), -X (links/rot), +Y (oben/Design), -Y (unten), +Z (vorn/Seite), -Z (hinten/Seite)
+const packBoxMats = [packWhiteMat, packRedMat, packTopMat, packWhiteMat, packSideMat, packSideMat];
+// Deckelstation (Verschliessen der vollen Blister mit bedruckter Wernli-Hülle)
 const LID_X = 0.67;
 let lidStamp;
 {
   box(0.025, 0.28, 0.025, steel, LID_X, BELT_Y + 0.12, Z2 - 0.138);
   box(0.025, 0.28, 0.025, steel, LID_X, BELT_Y + 0.12, Z2 + 0.138);
   box(0.06, 0.025, 0.30, steel, LID_X, BELT_Y + 0.265, Z2);
-  box(0.19, 0.065, 0.17, new THREE.MeshPhysicalMaterial({ color: 0xf4f8ff, transparent: true, opacity: 0.42, roughness: 0.08, clearcoat: 1, depthWrite: false }), LID_X, BELT_Y + 0.185, Z2);
+  for (let i = 0; i < 4; i++) {
+    const mag = new THREE.Mesh(new THREE.BoxGeometry(0.196, 0.014, 0.176), packBoxMats);
+    mag.position.set(LID_X, BELT_Y + 0.162 + i * 0.017, Z2); mag.castShadow = true; scene.add(mag);
+  }
   lidStamp = box(0.11, 0.03, 0.11, robotBlue, LID_X, BELT_Y + 0.12, Z2);
 }
 // Versandkarton am Ende von Band 2 (Wellpappe mit Versandetikett)
@@ -478,7 +576,7 @@ const BOX_X = 1.13, BOX_FLOOR = 0.43, BOX_CAP = 5;
   });
   labelTex.wrapS = labelTex.wrapT = THREE.ClampToEdgeWrapping;
   const cOut = new THREE.MeshStandardMaterial({ map: kraftTex, roughness: 0.86 });
-  const cIn = M(0xa87e52, { roughness: 0.92 }), h = 0.21, fl = 0.06;
+  const cIn = M(0xa87e52, { roughness: 0.92 }), h = 0.22, fl = 0.06;
   box(0.26, 0.02, 0.24, darkSteel, BOX_X, BOX_FLOOR - 0.01, Z2);
   box(0.04, BOX_FLOOR - 0.02, 0.04, darkSteel, BOX_X, (BOX_FLOOR - 0.02) / 2, Z2);
   box(0.248, 0.008, 0.228, cIn, BOX_X, BOX_FLOOR + 0.004, Z2);
@@ -680,29 +778,31 @@ function detectionFrame(color) {
   return g;
 }
 
-/* ---------------- Blister ---------------- */
-const trayMat = new THREE.MeshPhysicalMaterial({ color: 0xefe3b8, transparent: true, opacity: 0.5, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.4 });
-const trayBadMat = new THREE.MeshPhysicalMaterial({ color: 0xff5c66, transparent: true, opacity: 0.6, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.04 });
-const lidMat = new THREE.MeshPhysicalMaterial({ color: 0xf4f8ff, transparent: true, opacity: 0.36, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.6, depthWrite: false });
-const lidRimMat = new THREE.MeshPhysicalMaterial({ color: 0xdbe4f0, transparent: true, opacity: 0.54, roughness: 0.08, clearcoat: 1, depthWrite: false });
+/* ---------------- Blister & Wernli-Deckel ---------------- */
+const trayMat = new THREE.MeshPhysicalMaterial({ color: 0xf6f5f0, roughness: 0.34, clearcoat: 0.35, clearcoatRoughness: 0.25 });
+const trayRimMat = new THREE.MeshPhysicalMaterial({ color: 0xebe9e2, roughness: 0.38, clearcoat: 0.25 });
+const trayBadMat = new THREE.MeshPhysicalMaterial({ color: 0xf7cfd2, roughness: 0.4, emissive: 0x550c12, emissiveIntensity: 0.18 });
 const SLOTS = [];
 for (const row of [-0.042, 0.042]) for (let i = 0; i < 4; i++) SLOTS.push(new V3(-0.05 + i * 0.032, 0, row));
 function makeBlister(x) {
   const g = new THREE.Group(); g.position.set(x, BELT_Y, Z2);
   const parts = [];
-  const p = (w, h, d, px, py, pz) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), trayMat); m.position.set(px, py, pz); m.receiveShadow = true; g.add(m); parts.push(m); };
+  const p = (w, h, d, px, py, pz, mat = trayMat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(px, py, pz); m.castShadow = true; m.receiveShadow = true; g.add(m); parts.push(m); };
   p(0.19, 0.003, 0.17, 0, 0.0015, 0);
-  p(0.19, 0.022, 0.004, 0, 0.011, -0.085); p(0.19, 0.022, 0.004, 0, 0.011, 0.085);
-  p(0.004, 0.022, 0.17, -0.095, 0.011, 0); p(0.004, 0.022, 0.17, 0.095, 0.011, 0);
-  p(0.19, 0.014, 0.008, 0, 0.007, 0);
+  p(0.19, 0.022, 0.0045, 0, 0.011, -0.085); p(0.19, 0.022, 0.0045, 0, 0.011, 0.085);
+  p(0.0045, 0.022, 0.17, -0.095, 0.011, 0); p(0.0045, 0.022, 0.17, 0.095, 0.011, 0);
+  // Ausgestellter Tiefzieh-Flansch oben + Mittelsteg + feine Fachrippen
+  p(0.198, 0.0025, 0.008, 0, 0.0215, -0.087, trayRimMat); p(0.198, 0.0025, 0.008, 0, 0.0215, 0.087, trayRimMat);
+  p(0.008, 0.0025, 0.182, -0.097, 0.0215, 0, trayRimMat); p(0.008, 0.0025, 0.182, 0.097, 0.0215, 0, trayRimMat);
+  p(0.184, 0.015, 0.007, 0, 0.0075, 0, trayRimMat);
+  for (const rx of [-0.034, -0.002, 0.030]) p(0.003, 0.006, 0.162, rx, 0.0045, 0, trayRimMat);
+  // Bedruckte Wernli-Verkaufshülle / Deckel (opak, umschliesst den vollen Blister)
   const lid = new THREE.Group(); lid.visible = false;
-  const lp = (w, h, d, px, py, pz, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(px, py, pz); lid.add(m); };
-  lp(0.196, 0.003, 0.176, 0, 0.039, 0, lidMat);
-  lp(0.196, 0.018, 0.004, 0, 0.029, -0.088, lidRimMat); lp(0.196, 0.018, 0.004, 0, 0.029, 0.088, lidRimMat);
-  lp(0.004, 0.018, 0.176, -0.098, 0.029, 0, lidRimMat); lp(0.004, 0.018, 0.176, 0.098, 0.029, 0, lidRimMat);
+  const cover = new THREE.Mesh(new THREE.BoxGeometry(0.199, 0.041, 0.179), packBoxMats);
+  cover.position.y = 0.0215; cover.castShadow = true; cover.receiveShadow = true; lid.add(cover);
   g.add(lid);
   scene.add(g);
-  return { group: g, parts, lid, lidT: 0, lidded: false, slots: SLOTS.map(() => ({ filled: false, claimed: false })), checked: false, state: 'belt' };
+  return { group: g, parts, lid, lidT: 0, lidded: false, full: false, slots: SLOTS.map(() => ({ filled: false, claimed: false })), checked: false, state: 'belt' };
 }
 function slotLocal(i, tilt) {
   const s = SLOTS[i];
@@ -1043,15 +1143,21 @@ function step(dt) {
     blisters = blisters.filter(q => !old.includes(q));
   };
   for (const b of blisters) {
-    if (b.lidT > 0) { b.lidT = Math.max(0, b.lidT - dt / 0.18); b.lid.position.y = 0.05 * minJerk(b.lidT); }
+    if (b.lidT > 0) {
+      b.lidT = Math.max(0, b.lidT - dt / 0.18); b.lid.position.y = 0.05 * minJerk(b.lidT);
+      if (b.lidT === 0) cookies.forEach(c => { if (c.blister === b) c.obj.visible = false; });
+    }
     if (b.state === 'belt') {
       b.group.position.x += S.v2 * dt;
       if (!b.checked && b.group.position.x > 0.55) {
-        b.checked = true;
-        if (b.slots.every(s => s.filled)) K.full++;
+        b.checked = true; b.full = b.slots.every(s => s.filled);
+        if (b.full) K.full++;
         else { K.part++; andon.alertT = 0.75; b.parts.forEach(p => p.material = trayBadMat); }
       }
-      if (!b.lidded && b.group.position.x >= LID_X) { b.lidded = true; b.lid.visible = true; b.lidT = 1; b.lid.position.y = 0.05; }
+      if (!b.lidded && b.group.position.x >= LID_X) {
+        b.lidded = true;
+        if (b.full) { b.lid.visible = true; b.lidT = 1; b.lid.position.y = 0.05; }
+      }
       if (b.group.position.x > 0.96) {
         b.state = 'drop'; b.vy = 0;
         b.tx = BOX_X + (Math.random() - 0.5) * 0.012; b.tz = Z2 + (Math.random() - 0.5) * 0.01;
@@ -1059,7 +1165,7 @@ function step(dt) {
     } else if (b.state === 'drop') {
       const inBox = blisters.filter(q => q.state === 'box');
       const layer = inBox.length >= BOX_CAP ? 0 : inBox.length;
-      const targetY = BOX_FLOOR + 0.008 + layer * 0.040;
+      const targetY = BOX_FLOOR + 0.008 + layer * 0.042;
       b.vy -= 9.81 * dt; b.group.position.y += b.vy * dt;
       b.group.position.x += (b.tx - b.group.position.x) * Math.min(1, 7 * dt);
       b.group.position.z += (b.tz - b.group.position.z) * Math.min(1, 7 * dt);
