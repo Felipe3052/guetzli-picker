@@ -51,7 +51,7 @@ main.grid { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax
 .stage canvas { display: block; width: 100%; height: 100%; }
 .hud { position: absolute; display: flex; gap: 6px; flex-wrap: wrap; }
 .hud.tl { top: 10px; left: 10px; }
-.hud.tr { top: 10px; right: 10px; }
+.hud.tr { top: 10px; right: 10px; max-width: calc(100% - 290px); justify-content: flex-end; }
 .chip { background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 5px 9px; font-size: 12.5px; }
 .chip b { font-weight: 600; }
 .status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); margin-right: 6px; vertical-align: 1px; }
@@ -132,6 +132,7 @@ canvas.chart { width: 100%; height: 150px; display: block; }
   .app { height: auto; }
   main.grid { grid-template-columns: minmax(0, 1fr); }
   .stage { height: 58vh; min-height: 320px; }
+  .hud.tr { top: 46px; max-width: calc(100% - 20px); }
   aside.panel { overflow: visible; }
 }
 #theme { margin-left: auto; font-size: 12.5px; }
@@ -150,6 +151,9 @@ canvas.chart { width: 100%; height: 150px; display: block; }
       <div class="hud tr" role="group" aria-label="Ansicht">
         <button id="v-persp" aria-pressed="true">Perspektive</button>
         <button id="v-close" aria-pressed="false">Nahaufnahme</button>
+        <button id="v-qc" aria-pressed="false">Endkontrolle</button>
+        <button id="v-end" aria-pressed="false">Linienende</button>
+        <button id="v-all" aria-pressed="false">Gesamtanlage</button>
         <button id="v-top" aria-pressed="false">Draufsicht</button>
         <button id="v-front" aria-pressed="false">Front</button>
         <button id="v-orbit" aria-pressed="false" title="Automatische 360°-Kamerafahrt">Rundflug</button>
@@ -206,6 +210,19 @@ canvas.chart { width: 100%; height: 150px; display: block; }
       </section>
 
       <section class="block">
+        <h2>Endkontrolle · Verpackung · Versand</h2>
+        <div class="kpis">
+          <div class="kpi good"><div class="v" id="k-ok">0</div><div class="l">Endkontrolle i. O.</div></div>
+          <div class="kpi bad"><div class="v" id="k-rej">0</div><div class="l">Ausgeschleust (n. i. O.)</div></div>
+          <div class="kpi"><div class="v" id="k-rework">0</div><div class="l">In die Nacharbeit</div></div>
+          <div class="kpi"><div class="v" id="k-cartons">0</div><div class="l">Kartons verschlossen</div></div>
+          <div class="kpi good"><div class="v" id="k-pal">0</div><div class="l">Kartons palettiert</div></div>
+          <div class="kpi"><div class="v" id="k-pallets">0</div><div class="l">Paletten abgeholt (FTS)</div></div>
+        </div>
+        <p class="muted">Kamera 2 prüft jeden Blister vor dem Verschliessen: 8 Guetzli vorhanden, Lage und «Wernli»-Richtung korrekt. Fehlerhafte Blister schiebt der Ausschleuser auf den Prüfplatz. Die Kartons palettiert eine Person mit körperlicher Einschränkung. Über der Arbeitskleidung trägt sie ein aktives Rücken-Exoskelett (schwarz-orange: Rückenmodul, Hüftantriebe, Oberschenkelschalen), das sie beim Heben und in vorgebeugter Haltung entlastet. Ein FTS holt die volle Palette ab.</p>
+      </section>
+
+      <section class="block">
         <h2>Verlauf · letzte 2 Minuten</h2>
         <canvas id="chart" class="chart" aria-label="Diagramm Picks pro Minute und Zufuhr"></canvas>
         <div class="legend">
@@ -256,7 +273,7 @@ canvas.chart { width: 100%; height: 150px; display: block; }
       </section>
 
       <section class="block">
-        <h2>Kamera-Log</h2>
+        <h2>Kamera- und Anlagen-Log</h2>
         <ol class="log" id="log"></ol>
       </section>
     </aside>
@@ -275,7 +292,7 @@ const minJerk = u => u * u * u * (10 - 15 * u + 6 * u * u);
 const $ = id => document.getElementById(id);
 
 /* ---------------- Parameter ---------------- */
-const S = { running: true, speed: 1.3, supply: 55, v1: 0.06, v2: 0.028, broken: 0.05, tilt: 25, trail: 1, follow: true, labels: true, marks: true, tempo: 1 };
+const S = { running: true, speed: 1.3, supply: 55, v1: 0.06, v2: 0.027, broken: 0.03, slip: 0.003, tilt: 25, trail: 1, follow: true, labels: true, marks: true, tempo: 1 };
 const OVERLAY = 1;   // Render-Layer für Zielringe und Erkennungsrahmen (ausblendbar)
 const BELT_Y = 0.76;               // Bandoberkante [m]
 const Z1 = -0.22, Z2 = 0.22;       // Bandmitten
@@ -322,18 +339,18 @@ visionCam.lookAt(CAM_X, 0, Z1);
 
 scene.add(new THREE.HemisphereLight(0xffffff, 0x6b7280, 0.35));
 const sun = new THREE.DirectionalLight(0xfff6ea, 1.1);
-sun.position.set(1.2, 3, 1.4);
+sun.position.set(2.4, 3.4, 1.8); sun.target.position.set(1.2, 0, 0.3);   // deckt die Linie vom Bandanfang bis zum FTS-Stellplatz ab
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -1.5, right: 1.5, top: 1.5, bottom: -1.5, near: 0.5, far: 6 });
-scene.add(sun);
+sun.shadow.mapSize.set(4096, 4096);
+Object.assign(sun.shadow.camera, { left: -3.0, right: 3.1, top: 3.2, bottom: -2.6, near: 0.5, far: 9 });
+scene.add(sun, sun.target);
 
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const floorMat = new THREE.MeshStandardMaterial({ roughness: 1 });
 function applyTheme() {
   const bg = new THREE.Color(css('--stage') || '#dde2e8');
   scene.background = bg;
-  scene.fog = new THREE.Fog(bg, 4.5, 11.5);
+  scene.fog = new THREE.Fog(bg, 7, 17);
   floorMat.color = new THREE.Color(css('--floor') || '#c9cfd7');
 }
 applyTheme();
@@ -377,6 +394,7 @@ const steel = M(0xb8c0cc, { metalness: 0.6, roughness: 0.35 });
 const darkSteel = M(0x4a5260, { metalness: 0.5, roughness: 0.4 });
 const robotWhite = M(0xdfe3e9, { roughness: 0.35 });
 const robotBlue = M(0x2c6fbb, { roughness: 0.4 });
+const inox = M(0xd9dee4, { metalness: 0.85, roughness: 0.28 });   // Edelstahlbleche (Rutschen, Leitbleche)
 function box(w, h, d, mat, x, y, z, parent = scene) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
   m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m;
@@ -447,7 +465,7 @@ function foot(x, z) {
 const UP = new V3(0, 1, 0);
 const rodGeo = new THREE.CylinderGeometry(1, 1, 1, 12);
 function rod(r, mat) { const m = new THREE.Mesh(rodGeo, mat); m.scale.set(r, 1, r); m.castShadow = true; scene.add(m); return m; }
-const _d = new V3();
+const _d = new V3(), _pa = new V3(), _pb = new V3();
 function setRod(m, a, b) {
   _d.subVectors(b, a); const len = _d.length();
   m.position.copy(a).addScaledVector(_d, 0.5);
@@ -455,8 +473,10 @@ function setRod(m, a, b) {
 }
 function drawLabel(c, text) {
   const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height);
-  g.fillStyle = 'rgba(255,255,255,0.92)'; roundRect(g, 4, 8, 504, 80, 18); g.fill();
-  g.fillStyle = '#18202c'; g.font = '600 40px "IBM Plex Sans Condensed", Arial, sans-serif';
+  g.font = '600 40px "IBM Plex Sans Condensed", Arial, sans-serif';
+  const w = Math.min(504, g.measureText(text).width + 56);   // Schild nur so breit wie der Text
+  g.fillStyle = 'rgba(255,255,255,0.92)'; roundRect(g, 256 - w / 2, 8, w, 80, 18); g.fill();
+  g.fillStyle = '#18202c';
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 256, 50);
 }
 function labelSprite(text, scale = 0.42) {
@@ -653,16 +673,24 @@ let lidStamp;
   lidStamp = box(0.11, 0.03, 0.11, robotBlue, LID_X, BELT_Y + 0.12, Z2);
 }
 // Versandkarton am Ende von Band 2 (Wellpappe mit Versandetikett) und Kartonwechsel:
-// Der volle Karton wird verschlossen (Innen-, dann Aussenklappen), läuft über die Abführ-Rollenbahn
-// durch den Klebebandkopf und bleibt abholbereit stehen. Ein Leerkarton wird vorne aufgerichtet und
-// über die Zuführ-Rollenbahn quer eingeschoben. Solange kein Karton bereit ist, stauen sich die
-// Blister am Stopper am Ende von Band 2.
+// Der volle Karton fährt über die Abführ-Rollenbahn in den Klappenfalter (Stirn-, dann Seitenklappen),
+// läuft durch den Klebebandkopf und bleibt abholbereit stehen. Ein Leerkarton wird vom Kartonaufrichter
+// aus einem flachen Zuschnitt aufgerichtet und über die Zuführ-Rollenbahn quer eingeschoben. Solange kein
+// Karton bereit ist, stauen sich die Blister am Stopper am Ende von Band 2.
 const BOX_X = 1.13, BOX_FLOOR = 0.43, BOX_CAP = 5, BOX_H = 0.23;
-const FEED_Z = Z2 + 0.5;            // Warteplatz Leerkarton (Zuführung von vorn)
-const OUT_X = BOX_X + 0.72;         // Abholplatz voller Karton
-const TAPE_X = BOX_X + 0.36;        // Klebebandkopf über der Abführ-Rollenbahn
-const CT = { close: 1.0, out: 1.8, in: 1.0, erect: 0.8 };   // Dauern Kartonwechsel [s]
-const FLAP_OPEN = 2.05;
+const FEED_Z = Z2 + 0.5;            // Aufrichtplatz Leerkarton (Zuführung von vorn)
+const FOLD_X = BOX_X + 0.42;        // Klappenfalter über der Abführ-Rollenbahn
+const TAPE_X = BOX_X + 0.80;        // Klebebandkopf
+const OUT_X = BOX_X + 1.16;         // Abholplatz voller Karton
+const MAG_X = BOX_X + 0.31;         // Magazin mit flachen Kartonzuschnitten
+const CT = { toFold: 1.2, kick: 0.4, fold: 0.7, tape: 2.0, in: 1.0, erect: 0.8 };   // Dauern Kartonwechsel [s]
+const FLAP_OPEN = 2.05, FLAP_UP = 0.3;   // Seitenklappen hängen nach aussen, Stirnklappen stehen leicht ausgestellt
+const PAD_REST = FLAP_OPEN + 0.3, KICK_REST = -1.75, KICK_END = 0.2;
+const FS = { k: 0, p: 0, kick: [], pad: [] };   // Klappenfalter: Schwenkfinger (k) und Faltbügel (p), je 0…1
+// Kartonaufrichter: Sauggreifer an einer Linearachse (x) mit Hubzylinder (y = Unterkante der Greiferplatte)
+const ER_Y = { top: 0.86, mag: 0.4105, lane: BOX_FLOOR + 0.0092, axis: 1.06 };
+const ER_T = { pick: 0.35, lift: 0.35, move: 0.6, lower: 0.35, erect: CT.erect, up: 0.25, back: 0.6 };
+const ER = { st: 'idle', t: 0, x: MAG_X, y: ER_Y.top, c: null };
 let cartons = [];
 const ctx = {};
 {
@@ -718,9 +746,72 @@ const ctx = {};
   rollMesh.rotation.x = Math.PI / 2; rollMesh.castShadow = true; ctx.roll.add(rollMesh);
   box(0.02, 0.003, 0.052, darkSteel, 0.03, 0, 0, ctx.roll);    // Markierung, damit das Drehen sichtbar ist
   // Magazin mit flachgelegten Kartonzuschnitten neben der Zuführung
-  box(0.03, 0.34, 0.03, darkSteel, BOX_X + 0.31, 0.17, FEED_Z);
-  box(0.3, 0.015, 0.26, darkSteel, BOX_X + 0.31, 0.345, FEED_Z);
-  for (let i = 0; i < 7; i++) box(0.28, 0.006, 0.24, ctx.out, BOX_X + 0.31 + (i % 2) * 0.004, 0.356 + i * 0.0065, FEED_Z + (i % 3 - 1) * 0.003);
+  box(0.03, 0.34, 0.03, darkSteel, MAG_X, 0.17, FEED_Z);
+  box(0.3, 0.015, 0.26, darkSteel, MAG_X, 0.345, FEED_Z);
+  for (let i = 0; i < 7; i++) box(0.28, 0.006, 0.24, ctx.out, MAG_X + (i % 2) * 0.004, 0.356 + i * 0.0065, FEED_Z + (i % 3 - 1) * 0.003);
+  // Klappenfalter: Portal mit zwei Schwenkfingern (Stirnklappen) und zwei Faltbügeln (Seitenklappen)
+  const fy = topY + 0.235;
+  for (const s of [-1, 1]) box(0.03, topY + 0.34, 0.03, steel, FOLD_X, (topY + 0.34) / 2, Z2 + s * 0.27);
+  box(0.05, 0.03, 0.57, steel, FOLD_X, topY + 0.34, Z2);
+  box(0.03, 0.08, 0.03, steel, FOLD_X, topY + 0.29, Z2);
+  box(0.34, 0.025, 0.03, steel, FOLD_X, fy + 0.012, Z2);                                   // Längsträger
+  for (const s of [-1, 1]) {
+    const piv = new THREE.Group(); piv.position.set(FOLD_X + s * 0.145, fy, Z2); scene.add(piv);
+    box(0.016, 0.235, 0.016, robotBlue, 0, -0.1175, 0, piv);                               // Schwenkfinger
+    box(0.03, 0.012, 0.07, darkSteel, 0, -0.238, 0, piv);                                  // Druckschuh
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.04, 16), darkSteel); hub.rotation.x = Math.PI / 2; piv.add(hub);
+    FS.kick.push({ piv, s });
+    box(0.02, 0.02, 0.27, steel, FOLD_X + s * 0.15, fy + 0.012, Z2);                       // Querträger für die Faltbügel
+    for (const q of [-1, 1]) box(0.008, 0.245, 0.008, steel, FOLD_X + s * 0.15, topY + 0.125, Z2 + q * 0.127);
+    // Faltbügel: dreht um die Kartonkante, liegt aussen an der Seitenklappe an
+    const pad = new THREE.Group(); pad.position.set(FOLD_X, topY + 0.006, Z2 + s * 0.122); scene.add(pad);
+    const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.3, 8), steel); axle.rotation.z = Math.PI / 2; pad.add(axle);
+    box(0.2, 0.09, 0.005, robotBlue, 0, 0.057, s * 0.007, pad);
+    FS.pad.push({ piv: pad, s });
+  }
+  // Kartonaufrichter: Linearachse über Magazin und Kopf der Zuführ-Rollenbahn. Der Sauggreifer holt einen flachen
+  // Zuschnitt, setzt ihn zwischen den Formwinkeln ab und zieht ihn auf; der Boden wird mit Heissleim verklebt.
+  for (const x of [BOX_X - 0.18, MAG_X + 0.19]) { box(0.035, ER_Y.axis - 0.034, 0.035, steel, x, (ER_Y.axis + 0.034) / 2, FEED_Z); foot(x, FEED_Z); }
+  box(MAG_X - BOX_X + 0.42, 0.045, 0.045, steel, (BOX_X + MAG_X) / 2 + 0.005, ER_Y.axis, FEED_Z);
+  ER.car = new THREE.Group(); scene.add(ER.car);
+  box(0.1, 0.075, 0.085, robotBlue, 0, 0, 0, ER.car);                       // Schlitten
+  ER.head = new THREE.Group(); scene.add(ER.head);
+  box(0.2, 0.012, 0.16, darkSteel, 0, 0.022, 0, ER.head);                   // Greiferplatte mit vier Saugern
+  const erCup = M(0xe67e22, { roughness: 0.55 });
+  for (const dx of [-0.075, 0.075]) for (const dz of [-0.055, 0.055]) {
+    const cp = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.016, 12), erCup); cp.position.set(dx, 0.008, dz); ER.head.add(cp);
+  }
+  ER.rod = rod(0.008, steel);
+  for (const s of [-1, 1]) box(0.004, 0.19, 0.13, inox, BOX_X + s * 0.1305, BOX_FLOOR + 0.095, FEED_Z + 0.05);   // Formwinkel
+  box(0.06, 0.1, 0.06, M(0xd9822b, { roughness: 0.5 }), BOX_X - 0.18, 0.52, FEED_Z + 0.048);                    // Heissleim-Tank
+  box(0.008, 0.008, 0.05, darkSteel, BOX_X - 0.155, 0.475, FEED_Z + 0.03);
+  ER.glue = M(0xffa23a, { emissive: 0xff7a00, emissiveIntensity: 0.1 });
+  box(0.016, 0.03, 0.016, ER.glue, BOX_X - 0.142, BOX_FLOOR + 0.004, FEED_Z + 0.03);                             // Leimdüse am Kartonboden
+  // Niederhalter-Kufen führen die geschlossenen Klappen bis unter den Klebebandkopf
+  for (const s of [-1, 1]) {
+    box(TAPE_X - FOLD_X - 0.2, 0.005, 0.012, inox, (FOLD_X + TAPE_X) / 2 + 0.035, topY + 0.0115, Z2 + s * 0.06);
+    box(0.008, 0.115, 0.008, steel, TAPE_X - 0.07, topY + 0.07, Z2 + s * 0.06);
+  }
+}
+// Übergaberutsche am Ende von Band 2: Der Blister kippt über die Bandkante auf ein geneigtes Edelstahlblech
+// mit Seitenführungen und gleitet über die Lippe in den Karton, statt frei hinunterzufallen.
+// Ist kein Karton bereit, hält ein Stopper die Blister vor der Rutsche zurück.
+const HOLD_X = 0.845, CHUTE_X = 0.955;   // Stopperposition bzw. Kippkante (jeweils Blistermitte)
+const CH = { x0: 0.972, y0: BELT_Y - 0.004, x1: 1.078, y1: BOX_FLOOR + BOX_H + 0.024 };
+CH.ang = Math.atan2(CH.y0 - CH.y1, CH.x1 - CH.x0); CH.len = Math.hypot(CH.x1 - CH.x0, CH.y0 - CH.y1);
+let stopBar;
+{
+  const g = new THREE.Group(); g.position.set(CH.x0, CH.y0, Z2); g.rotation.z = -CH.ang; scene.add(g);
+  box(CH.len + 0.004, 0.003, 0.216, inox, CH.len / 2, -0.0015, 0, g);                      // Gleitblech
+  for (const s of [-1, 1]) box(CH.len, 0.024, 0.003, inox, CH.len / 2, 0.0105, s * 0.1065, g);   // Seitenführungen
+  const lip = new THREE.Group(); lip.position.set(CH.len, 0, 0); lip.rotation.z = -0.42; g.add(lip);
+  box(0.024, 0.003, 0.216, inox, 0.012, -0.0015, 0, lip);                                 // nach unten abgekantete Lippe
+  box(0.02, 0.003, 0.216, inox, CH.x0 - 0.008, CH.y0 - 0.0005, Z2);                       // Übergang Bandende → Rutsche
+  for (const s of [-1, 1]) {   // Halter an den Bandwangen
+    const h = box(0.085, 0.026, 0.005, steel, 1.0, BELT_Y - 0.03, Z2 + s * 0.111); h.rotation.z = -CH.ang * 0.8;
+    box(0.012, 0.1, 0.012, steel, 0.9475, BELT_Y + 0.058, Z2 + s * 0.14);                 // Stopper-Führung
+  }
+  stopBar = box(0.006, 0.022, 0.27, robotBlue, 0.9475, BELT_Y + 0.075, Z2);
 }
 // Karton als Gruppe (Ursprung = Bodenmitte), damit er samt Inhalt verschoben werden kann
 function makeCarton(x, z, st) {
@@ -737,69 +828,124 @@ function makeCarton(x, z, st) {
     box(w, len, d, ctx.out, 0, len / 2, 0, piv); g.add(piv);
     flaps.push({ piv, axis, open, closed });
   };
-  // Innenklappen an den Stirnseiten falten zuerst, die Aussenklappen treffen sich darüber in der Mitte
-  flap(0.007, 0.06, 0.212, -0.12, h - 0.002, 0, 'z', FLAP_OPEN, -Math.PI / 2);
-  flap(0.007, 0.06, 0.212, 0.12, h - 0.002, 0, 'z', -FLAP_OPEN, Math.PI / 2);
+  // Stirnklappen (0 hinten, 1 vorn) falten zuerst, die Seitenklappen (2, 3) treffen sich darüber in der Mitte
+  flap(0.007, 0.06, 0.212, -0.12, h - 0.002, 0, 'z', FLAP_UP, -Math.PI / 2);
+  flap(0.007, 0.06, 0.212, 0.12, h - 0.002, 0, 'z', -FLAP_UP, Math.PI / 2);
   flap(0.248, 0.11, 0.007, 0, h + 0.004, -0.11, 'x', -FLAP_OPEN, Math.PI / 2);
   flap(0.248, 0.11, 0.007, 0, h + 0.004, 0.11, 'x', FLAP_OPEN, -Math.PI / 2);
   // Klebeband auf der Mittelnaht (Länge wächst beim Durchlauf unter dem Kopf) und Laschen an den Stirnseiten
   const tape = box(1, 0.0012, 0.048, ctx.tape, 0, h + 0.0082, 0, g); tape.castShadow = false;
   const tabs = [-1, 1].map(s => { const t = box(0.0012, 0.05, 0.048, ctx.tape, s * 0.1248, h - 0.017, 0, g); t.castShadow = false; return t; });
   scene.add(g);
-  const c = { g, flaps, tape, tabs, st, t: 0, count: 0, reserved: 0, blisters: [] };
+  const c = { g, flaps, tape, tabs, st, t: 0, count: 0, reserved: 0, blisters: [], taped: false };
   setFlaps(c, 0, 0); setTape(c);
   if (st === 'erect') g.scale.y = 0.04;
   return c;
 }
+// Klappenstellung: uIn für die Stirnklappen, uOut für die Seitenklappen (0 = offen, 1 = geschlossen)
 function setFlaps(c, uIn, uOut) {
   c.flaps.forEach((f, i) => {
     const u = Math.max(0, Math.min(1, i < 2 ? uIn : uOut));
-    f.piv.rotation[f.axis] = f.open + (f.closed - f.open) * minJerk(u);
+    f.piv.rotation[f.axis] = f.open + (f.closed - f.open) * u;
   });
 }
 // Klebeband: bedeckt den Teil des Kartons, der den Kopf schon passiert hat (Karton läuft in +x)
 function setTape(c) {
-  const rel = c.st === 'out' || c.st === 'shipped' ? TAPE_X - c.g.position.x : 1;
+  const rel = c.st === 'tape' ? TAPE_X - c.g.position.x : c.taped ? -1 : 1;
   const xa = Math.max(-0.124, Math.min(0.124, rel)), len = 0.124 - xa;
   c.tape.visible = len > 0.001; c.tape.scale.x = Math.max(len, 0.001); c.tape.position.x = xa + len / 2;
   c.tabs[1].visible = rel < 0.124; c.tabs[0].visible = rel < -0.124;
 }
-function removeCarton(c) {
-  scene.remove(c.g);
+// Inhalt eines verschlossenen Kartons muss weder gezeichnet noch weiter simuliert werden
+function sealCarton(c) {
+  c.blisters.forEach(q => c.g.remove(q.group));
   cookies = cookies.filter(k => !(k.state === 'placed' && c.blisters.includes(k.blister)));
-  blisters = blisters.filter(q => !c.blisters.includes(q));
+  blisters = blisters.filter(q => !c.blisters.includes(q)); c.blisters = [];
+}
+function removeCarton(c) {
+  sealCarton(c); if (c.g.parent) c.g.parent.remove(c.g);
   cartons = cartons.filter(o => o !== c);
 }
 function stepCartons(dt) {
+  const clamp = u => Math.max(0, Math.min(1, u));
   for (const c of [...cartons]) {
-    if (c.st === 'erect') {
-      c.t = Math.min(1, c.t + dt / CT.erect); c.g.scale.y = 0.04 + 0.96 * minJerk(c.t);
-      if (c.t === 1) c.st = 'wait';
-    } else if (c.st === 'close') {
-      c.t = Math.min(1, c.t + dt / CT.close); setFlaps(c, c.t / 0.55, (c.t - 0.4) / 0.6);
-      if (c.t === 1) {
-        c.st = 'out'; c.t = 0;
-        cartons.filter(o => o.st === 'shipped').forEach(removeCarton);   // vorheriger Karton wurde abgeholt
-        K.cartons++; log(`Karton ${K.cartons} verschlossen → zukleben und ausschleusen`);
+    if (c.st === 'full') {
+      // Voller Karton fährt ab, sobald der Klappenfalter frei und wieder geöffnet ist
+      const blocked = cartons.some(o => o.st === 'toFold' || o.st === 'fold' || o.st === 'folded' || (o.st === 'tape' && o.g.position.x < FOLD_X + 0.3));
+      if (!blocked && FS.p < 0.02 && FS.k < 0.02) { c.st = 'toFold'; c.t = 0; }
+    } else if (c.st === 'toFold') {
+      c.t = Math.min(1, c.t + dt / CT.toFold); c.g.position.x = BOX_X + (FOLD_X - BOX_X) * minJerk(c.t);
+      if (c.t === 1) { c.st = 'fold'; c.t = 0; }
+    } else if (c.st === 'fold') {
+      // Schwenkfinger legen die Stirnklappen um und geben sie frei, sobald die Faltbügel die Seitenklappen darüberklappen
+      c.t += dt;
+      const kd = clamp(c.t / CT.kick), pr = clamp((c.t - CT.kick) / CT.fold);
+      FS.k = kd < 1 ? kd : 1 - clamp((pr - 0.3) / 0.4); FS.p = pr;
+      const th = PAD_REST - (PAD_REST + Math.PI / 2) * minJerk(pr);
+      c.flaps[0].piv.rotation.z = FLAP_UP - (FLAP_UP + Math.PI / 2) * clamp((minJerk(kd) - 0.72) / 0.28);
+      c.flaps[1].piv.rotation.z = -c.flaps[0].piv.rotation.z;
+      c.flaps[3].piv.rotation.x = Math.max(-Math.PI / 2, Math.min(FLAP_OPEN, th)); c.flaps[2].piv.rotation.x = -c.flaps[3].piv.rotation.x;
+      if (c.t >= CT.kick + CT.fold + 0.1) {
+        c.st = 'folded'; setFlaps(c, 1, 1); sealCarton(c);
+        K.cartons++; log(`Karton ${K.cartons} verschlossen → Klebeband`);
       }
-    } else if (c.st === 'out') {
+    } else if (c.st === 'folded') {
+      if (!cartons.some(o => o.st === 'tape' || o.st === 'ready')) { c.st = 'tape'; c.t = 0; }   // Abholplatz muss frei sein
+    } else if (c.st === 'tape') {
       const x0 = c.g.position.x;
-      c.t = Math.min(1, c.t + dt / CT.out); c.g.position.x = BOX_X + (OUT_X - BOX_X) * minJerk(c.t);
+      c.t = Math.min(1, c.t + dt / CT.tape); c.g.position.x = FOLD_X + (OUT_X - FOLD_X) * minJerk(c.t);
       const rel = TAPE_X - c.g.position.x;
       if (rel > -0.124 && rel < 0.124) ctx.roll.rotation.z -= (c.g.position.x - x0) / 0.035;
       setTape(c);
-      if (c.t === 1) c.st = 'shipped';
+      if (c.t === 1) { c.st = 'ready'; c.taped = true; setTape(c); }
     } else if (c.st === 'in') {
       c.t = Math.min(1, c.t + dt / CT.in); c.g.position.z = FEED_Z + (Z2 - FEED_Z) * minJerk(c.t);
-      if (c.t === 1) { c.st = 'fill'; cartons.push(makeCarton(BOX_X, FEED_Z, 'erect')); }
+      if (c.t === 1) c.st = 'fill';
     }
   }
+  // Klappenfalter öffnet wieder: Schwenkfinger sofort, Faltbügel erst, wenn der Karton unter ihnen herausgefahren ist
+  if (!cartons.some(c => c.st === 'fold')) {
+    FS.k = Math.max(0, FS.k - dt / 0.3);
+    if (!cartons.some(c => c.st === 'folded' || (c.st === 'tape' && c.g.position.x < FOLD_X + 0.27))) FS.p = Math.max(0, FS.p - dt / 0.5);
+  }
+  const ka = KICK_REST + (KICK_END - KICK_REST) * minJerk(FS.k), pa = PAD_REST - (PAD_REST + Math.PI / 2 - 0.03) * minJerk(FS.p);
+  FS.kick.forEach(f => { f.piv.rotation.z = -f.s * ka; });
+  FS.pad.forEach(f => { f.piv.rotation.x = f.s * pa; });
   // Leerkarton einschieben, sobald der Packplatz frei ist
   const nx = cartons.find(c => c.st === 'wait');
-  const busy = cartons.some(c => c.st === 'fill' || c.st === 'close' || c.st === 'in' || (c.st === 'out' && c.g.position.x < BOX_X + 0.27));
+  const busy = cartons.some(c => c.st === 'fill' || c.st === 'full' || c.st === 'in' || (c.st === 'toFold' && c.g.position.x < BOX_X + 0.27));
   if (nx && !busy) { nx.st = 'in'; nx.t = 0; }
-  const cur = cartons.find(c => c.st === 'fill' || c.st === 'close');
-  setLabel(lb5, !cur ? 'Kartonwechsel …' : cur.st === 'close' ? 'Karton wird verschlossen' : `Karton · ${cur.count}/${BOX_CAP}`);
+  stepErector(dt);
+  const cur = cartons.find(c => c.st === 'fill' || c.st === 'full');
+  setLabel(lb5, !cur ? 'Kartonwechsel …' : cur.st === 'full' ? 'Karton voll' : `Karton · ${cur.count}/${BOX_CAP}`);
+}
+// Kartonaufrichter: Zuschnitt holen → zum Aufrichtplatz fahren → absetzen → aufziehen → zurück zum Magazin
+function stepErector(dt) {
+  const lerp = (a, b, u) => a + (b - a) * minJerk(Math.max(0, Math.min(1, u)));
+  if (ER.st === 'idle') {
+    // Neuer Zuschnitt, sobald der Aufrichtplatz frei ist
+    if (!cartons.some(o => o.st === 'erect' || o.st === 'wait' || (o.st === 'in' && o.g.position.z > FEED_Z - 0.3))) { ER.st = 'pick'; ER.t = 0; }
+  } else {
+    ER.t += dt;
+    const u = ER.t / ER_T[ER.st], c = ER.c;
+    if (ER.st === 'pick') ER.y = lerp(ER_Y.top, ER_Y.mag, u);
+    else if (ER.st === 'lift') ER.y = lerp(ER_Y.mag, ER_Y.top, u);
+    else if (ER.st === 'move') ER.x = lerp(MAG_X, BOX_X, u);
+    else if (ER.st === 'lower') ER.y = lerp(ER_Y.top, ER_Y.lane, u);
+    else if (ER.st === 'erect') { c.g.scale.y = lerp(0.04, 1, u); ER.y = BOX_FLOOR + BOX_H * c.g.scale.y; }
+    else if (ER.st === 'up') ER.y = lerp(BOX_FLOOR + BOX_H, ER_Y.top, u);
+    else if (ER.st === 'back') ER.x = lerp(BOX_X, MAG_X, u);
+    if (c && (ER.st === 'lift' || ER.st === 'move' || ER.st === 'lower')) c.g.position.set(ER.x, ER.y - 0.0092, FEED_Z);
+    if (u >= 1) {
+      if (ER.st === 'pick') { ER.c = makeCarton(MAG_X, FEED_Z, 'erect'); ER.c.g.position.y = ER.y - 0.0092; cartons.push(ER.c); }
+      if (ER.st === 'lower') c.g.position.set(BOX_X, BOX_FLOOR, FEED_Z);
+      if (ER.st === 'erect') { c.g.scale.y = 1; c.st = 'wait'; ER.c = null; log('Leerkarton aufgerichtet, Boden verklebt'); }
+      ER.st = { pick: 'lift', lift: 'move', move: 'lower', lower: 'erect', erect: 'up', up: 'back', back: 'idle' }[ER.st]; ER.t = 0;
+    }
+  }
+  ER.car.position.set(ER.x, ER_Y.axis, FEED_Z); ER.head.position.set(ER.x, ER.y, FEED_Z);
+  setRod(ER.rod, _pa.set(ER.x, ER_Y.axis - 0.03, FEED_Z), _pb.set(ER.x, ER.y + 0.028, FEED_Z));
+  ER.glue.emissiveIntensity = ER.st === 'erect' ? 1.8 : 0.1;
 }
 
 // Gestell des Roboters
@@ -876,6 +1022,72 @@ fov.rotation.y = Math.PI / 4; fov.scale.set(0.85, 1, 0.65); fov.position.set(CAM
 const scan = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.001, 0.24), new THREE.MeshBasicMaterial({ color: 0xff3344 }));
 scan.position.set(CAM_X, BELT_Y + 0.001, Z1); scene.add(scan);
 
+// Endkontrolle auf Band 2: Kamera 2 prüft jeden Blister nach dem Roboter (8 Guetzli vorhanden, Lage und
+// «Wernli»-Richtung korrekt). Fehlerhafte Blister schiebt der Ausschleuser quer vom Band; sie gleiten über
+// eine Rutsche auf den Prüfplatz und werden dort von Hand geprüft und in die Nacharbeit gegeben.
+const QC_X = 0.46;   // Prüfposition = Mitte Ausschleuser
+const QL = { zp: Z2 + 0.185, zi: Z2 + 0.17, z1: 0.62, y0: BELT_Y + 0.010, y1: 0.70, zq: 0.833, gap: 0.186, cap: 3 };
+QL.ang = Math.atan2(QL.y0 - QL.y1, QL.z1 - QL.zi);
+const REWORK = new V3(QC_X - 0.31, 0.56, 0.80);   // Kiste für die Nacharbeit
+const CRATE_Y = 0.509;                             // Kistenboden
+let crate = [];                                    // Blister, die sichtbar in der Kiste liegen
+const PU = { park: Z2 - 0.108, z: Z2 - 0.108 };
+const ring2Mat = ringMat.clone();
+const cam2Flash = new THREE.PointLight(0xe0f2fe, 0, 0.75);
+let pushPlate, pushRod, qcQueue = [], cam2FlashT = 0, qcMsgT = 0;
+{
+  // Kamera 2 mit Ringlicht an einem Ausleger des Zellengestells
+  const cy = BELT_Y + 0.32;
+  box(0.09, 0.05, 0.07, M(0x22272f), QC_X, cy, Z2);
+  alu(0.02, 0.2575, 'z', 0.6, cy + 0.035, 0.349, false);
+  alu(0.02, 0.6 - QC_X + 0.01, 'x', (0.6 + QC_X) / 2 + 0.005, cy + 0.035, Z2);
+  const l2 = lens.clone(); l2.position.set(QC_X, cy - 0.03, Z2); scene.add(l2);
+  const r2 = new THREE.Mesh(ringLed.geometry, ring2Mat); r2.rotation.x = Math.PI / 2; r2.position.set(QC_X, cy - 0.028, Z2); scene.add(r2);
+  cam2Flash.position.set(QC_X, cy - 0.07, Z2); scene.add(cam2Flash);
+  const f2 = fov.clone(); f2.position.set(QC_X, BELT_Y + 0.15, Z2); f2.scale.set(0.78, 1, 0.68); scene.add(f2);
+  // Ausschleuser: Pneumatikzylinder zwischen den Bändern, Schieberplatte quer über Band 2
+  box(0.045, 0.036, 0.235, darkSteel, QC_X, BELT_Y + 0.036, -0.0175);
+  for (const z of [Z2 - 0.14, Z1 + 0.14]) box(0.07, 0.01, 0.04, capMat, QC_X, BELT_Y + 0.013, z);   // Konsolen auf den Bandwangen
+  pushRod = rod(0.006, steel);
+  pushPlate = box(0.15, 0.04, 0.006, inox, QC_X, BELT_Y + 0.023, PU.park);
+  // Übergabeblech über die Bandwange, Rutsche und Prüfplatz (Tisch mit Anschlag)
+  const bev = box(0.216, 0.002, 0.03, inox, QC_X, BELT_Y + 0.0052, Z2 + 0.107); bev.rotation.x = -0.34;
+  box(0.216, 0.003, 0.058, inox, QC_X, QL.y0 - 0.0015, Z2 + 0.1435);
+  const ramp = new THREE.Group(); ramp.position.set(QC_X, QL.y0, QL.zi); ramp.rotation.x = QL.ang; scene.add(ramp);
+  const rl = Math.hypot(QL.z1 - QL.zi, QL.y0 - QL.y1);
+  box(0.216, 0.003, rl, inox, 0, -0.0015, rl / 2, ramp);
+  for (const s of [-1, 1]) box(0.003, 0.028, rl, inox, s * 0.1095, 0.0125, rl / 2, ramp);
+  const tz = (QL.z1 + 0.936) / 2, tl = 0.936 - QL.z1;
+  box(0.27, 0.014, tl, M(0xeef1f4, { roughness: 0.4 }), QC_X, QL.y1 - 0.007, tz);
+  for (const s of [-1, 1]) box(0.004, 0.02, tl, inox, QC_X + s * 0.133, QL.y1 + 0.01, tz);
+  box(0.27, 0.03, 0.004, inox, QC_X, QL.y1 + 0.015, 0.936);
+  for (const [dx, z] of [[-0.11, 0.66], [0.11, 0.66], [-0.11, 0.91], [0.11, 0.91]]) { box(0.03, QL.y1 - 0.048, 0.03, darkSteel, QC_X + dx, QL.y1 / 2 + 0.01, z); foot(QC_X + dx, z); }
+  // Kiste für die Nacharbeit neben dem Prüfplatz
+  const kx = REWORK.x, kz = REWORK.z, ky = 0.5, blue = M(0x1f5fae, { roughness: 0.5 });
+  box(0.3, 0.012, 0.22, darkSteel, kx, ky - 0.006, kz);
+  for (const [dx, dz] of [[-0.13, -0.09], [0.13, -0.09], [-0.13, 0.09], [0.13, 0.09]]) box(0.025, ky - 0.012, 0.025, darkSteel, kx + dx, (ky - 0.012) / 2, kz + dz);
+  box(0.3, 0.008, 0.22, blue, kx, ky + 0.004, kz);
+  for (const s of [-1, 1]) { box(0.3, 0.15, 0.008, blue, kx, ky + 0.075, kz + s * 0.106); box(0.008, 0.15, 0.204, blue, kx + s * 0.146, ky + 0.075, kz); }
+  const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.05), new THREE.MeshStandardMaterial({ roughness: 0.6, map: canvasTex(256, 76, (g, w, h) => {
+    g.fillStyle = '#f7f5f0'; g.fillRect(0, 0, w, h); g.fillStyle = '#18202c'; g.font = '600 38px "IBM Plex Sans Condensed", Arial, sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('NACHARBEIT', w / 2, h / 2 + 2);
+  }) }));
+  tag.material.map.wrapS = tag.material.map.wrapT = THREE.ClampToEdgeWrapping;
+  tag.position.set(kx, ky + 0.085, kz + 0.1105); scene.add(tag);
+}
+// Blister auf Übergabeblech, Rutsche bzw. Prüfplatz ausrichten (z = Blistermitte)
+function qcSurface(b, z) {
+  const t = Math.max(0, Math.min(1, (z - QL.zi) / (QL.z1 - QL.zi)));
+  const e = Math.max(0, Math.min(1, (z - QL.zi + 0.03) / 0.06)) * Math.max(0, Math.min(1, (QL.z1 + 0.05 - z) / 0.08));
+  b.group.position.z = z; b.group.position.y = QL.y0 + (QL.y1 - QL.y0) * t; b.group.rotation.x = QL.ang * e;
+}
+// Blister aus der Simulation nehmen
+function removeBlister(b) {
+  if (b.group.parent) b.group.parent.remove(b.group);
+  cookies = cookies.filter(k => !(k.state === 'placed' && k.blister === b));
+  blisters = blisters.filter(q => q !== b); qcQueue = qcQueue.filter(q => q !== b);
+}
+
 // Arbeitsraum-Ring
 {
   const pts = []; for (let i = 0; i <= 96; i++) { const a = i / 96 * Math.PI * 2; pts.push(new V3(Math.cos(a) * 0.45, BELT_Y + 0.002, Math.sin(a) * 0.45)); }
@@ -888,6 +1100,299 @@ const lb3 = labelSprite('Kamera', 0.22); lb3.position.set(CAM_X, BELT_Y + 0.4, Z
 const lb4 = labelSprite('Ausschuss', 0.26); lb4.position.set(BIN_X, BIN_FLOOR + 0.3, Z1);
 const lb5 = labelSprite('Karton · 0/5', 0.28); lb5.position.set(BOX_X, BOX_FLOOR + 0.34, Z2);
 const lb6 = labelSprite('Deckel', 0.22); lb6.position.set(LID_X, BELT_Y + 0.34, Z2);
+const lbQ = labelSprite('Endkontrolle', 0.26); lbQ.position.set(QC_X, BELT_Y + 0.47, Z2);
+const lbP = labelSprite('Prüfplatz', 0.22); lbP.position.set(QC_X, QL.y1 + 0.2, 0.8);
+const labels = [lb1, lb2, lb3, lb4, lb5, lb6, lbQ, lbP];
+
+/* ---------------- Mensch mit Exoskelett, Palette und FTS ---------------- */
+// Eine Person mit körperlicher Einschränkung palettiert die verschlossenen Kartons. Ein aktives Rücken-Exoskelett
+// (Rückeneinheit, Hüftantriebe, Oberschenkelschienen) entlastet sie beim Heben und in vorgebeugter Haltung.
+// Zwischendurch prüft sie die ausgeschleusten Blister am Prüfplatz. Ein fahrerloses Transportsystem (FTS) mit
+// Hubtisch trägt die Palette und bringt sie ins Lager, sobald sie voll ist.
+const PAL_X = OUT_X + 1.16, PAL_Z = 0.85, HIP = 0.9;
+const PAL = { x: PAL_X, st: 'dock', t: 0, count: 0, top: 0.45, cap: 12, cartons: [] };
+const WP = { pick: [OUT_X, 0.64], qc: [QC_X, 1.2], crate: [REWORK.x, 1.17], standX: PAL_X - 0.43, via: [[2.05, 1.14], [0.85, 1.14]] };
+// Stapelplatz i auf der Palette (lokal): zwei Lagen à 2 × 3 Kartons, hintere Reihe zuerst
+const palSlot = i => new V3(i % 6 < 3 ? 0.125 : -0.125, PAL.top + Math.floor(i / 6) * BOX_H, [-0.26, 0, 0.26][i % 3]);
+{
+  const g = PAL.g = new THREE.Group(); g.position.set(PAL_X, 0, PAL_Z); scene.add(g);
+  const dark = M(0x1e2228, { roughness: 0.6 }), wood = M(0xc9a66b, { roughness: 0.9 });
+  box(0.5, 0.2, 0.74, robotBlue, 0, 0.17, 0, g);
+  box(0.52, 0.05, 0.76, dark, 0, 0.075, 0, g);                                   // umlaufende Stossleiste
+  box(0.46, 0.06, 0.7, steel, 0, 0.3, 0, g);                                     // Hubtisch
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const w = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.04, 16), dark); w.rotation.x = Math.PI / 2; w.position.set(sx * 0.17, 0.05, sz * 0.36); g.add(w);
+  }
+  const lidar = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.03, 16), dark); lidar.position.set(0.2, 0.285, 0.32); g.add(lidar);
+  PAL.beacon = M(0x7a4a12, { roughness: 0.3, emissive: 0xff9d2e, emissiveIntensity: 0.1 });
+  const bc = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.035, 14), PAL.beacon); bc.position.set(-0.2, 0.29, -0.32); g.add(bc);
+  for (const z of [-0.36, 0, 0.36]) box(0.6, 0.098, 0.08, wood, 0, 0.379, z, g);  // Palette: Kufen und Deckbretter
+  for (let i = 0; i < 5; i++) box(0.11, 0.022, 0.8, wood, -0.245 + i * 0.1225, 0.439, 0, g);
+  // Bodenmarkierung des FTS-Stellplatzes
+  const mk = M(0xf2c230, { roughness: 0.6 });
+  for (const s of [-1, 1]) { box(0.86, 0.002, 0.03, mk, PAL_X, 0.002, PAL_Z + s * 0.52).castShadow = false; box(0.03, 0.002, 1.07, mk, PAL_X + s * 0.415, 0.002, PAL_Z).castShadow = false; }
+  box(8.2, 0.002, 0.035, M(0x2c6fbb, { roughness: 0.6 }), PAL_X + 0.6 + 4.1, 0.0015, PAL_Z).castShadow = false;   // Leitlinie zum Lager
+}
+// Figur aus einfachen Körpern; Gelenke als verschachtelte Gruppen (Becken → Rumpf → Kopf und Arme, Becken → Beine).
+// Die Teile des Exoskeletts hängen an denselben Gelenkgruppen wie die Körperteile, an denen sie getragen werden.
+const W = { x: WP.pick[0], z: WP.pick[1], h: Math.PI, st: 'idle', t: 0, path: [], face: Math.PI, next: 'idle', ph: 0, walk: 0,
+  hold: null, lean: 0, drop: 0, ik: 0, hw: 0.135, life: 0, tg: new V3(0, 0.9, 0.2) };
+{
+  const g = W.g = new THREE.Group(); scene.add(g);
+  const mk = (geo, mat, parent, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m; };
+  const cyl = (rt, rb, h, n = 16) => new THREE.CylinderGeometry(rt, rb, h, n), sph = (r, w = 16, h = 12) => new THREE.SphereGeometry(r, w, h), bx = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+  const arc = (rt, rb, h, a0, a1) => new THREE.CylinderGeometry(rt, rb, h, 16, 1, true, a0, a1 - a0);   // offene Schale, Winkel 0 = vorn
+  // Stab oder Gurt (Breite w, Dicke t) zwischen zwei Punkten
+  const bar = (mat, parent, w, t, a, b) => {
+    const p = new V3(...a), q = new V3(...b), m = mk(bx(w, p.distanceTo(q), t), mat, parent);
+    m.position.copy(p).add(q).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(UP, q.sub(p).normalize()); return m;
+  };
+  // Farben als sRGB-Werte angeben und linearisieren, sonst wirken sie unter dem Tone-Mapping ausgewaschen
+  const lin = c => new THREE.Color(c).convertSRGBToLinear();
+  const cloth = (c, o = {}) => M(lin(c), Object.assign({ roughness: 0.9, metalness: 0 }, o));
+  // Mensch: Haut, Haare, Gesicht und Hygienekleidung (weisse Jacke, blaue Hose, Haarnetz, Handschuhe)
+  const skin = cloth(0xd9a585, { roughness: 0.65 }), hair = cloth(0x4b3626, { side: THREE.DoubleSide }), dark = cloth(0x1f2126, { roughness: 0.35 }), lip = cloth(0xa85a50, { roughness: 0.6 });
+  const coat = cloth(0xf6f7f8, { side: THREE.DoubleSide }), trim = cloth(0xc9d0d9), trous = cloth(0x3f6aa6);
+  const glove = cloth(0x3b8bd6, { roughness: 0.45 }), shoeUp = cloth(0xe6e9ec, { roughness: 0.55 }), sole = cloth(0x2a2d33, { roughness: 0.8 });
+  const net = new THREE.MeshStandardMaterial({ color: lin(0x9fd0f5), transparent: true, opacity: 0.4, roughness: 0.6, depthWrite: false });
+  // Exoskelett: bewusst anders als Körper und Kleidung – schwarzer Rahmen, orange Schalen, dunkle Gurte, graue Polster.
+  // Es liegt nur über Polster und Gurte am Körper an; Rahmen, Antriebsmodul und Beinstreben stehen sichtbar ab.
+  const exoFrame = cloth(0x16181c, { roughness: 0.45, metalness: 0.55 }), exoShell = cloth(0xff6a13, { roughness: 0.4, side: THREE.DoubleSide });
+  const strap = cloth(0x2c3036, { side: THREE.DoubleSide }), pad = cloth(0x5b6472, { side: THREE.DoubleSide });
+
+  const pelvis = W.pelvis = new THREE.Group(); pelvis.position.y = HIP; g.add(pelvis);
+  mk(cyl(0.15, 0.146, 0.17), trous, pelvis, 0, -0.045, 0).scale.z = 0.6;
+  const torso = W.torso = new THREE.Group(); pelvis.add(torso);
+  // Jacke als Drehkörper (Saum → Taille → Brust → Schultern), in der Tiefe gestaucht
+  const TR = [[0.168, -0.035], [0.171, -0.02], [0.166, 0.03], [0.160, 0.08], [0.150, 0.20], [0.157, 0.30], [0.171, 0.40], [0.176, 0.46], [0.160, 0.515], [0.11, 0.548], [0.05, 0.562], [0.001, 0.565]];
+  mk(new THREE.LatheGeometry(TR.map(([r, y]) => new THREE.Vector2(r, y)), 24), coat, torso).scale.z = 0.6;
+  for (const [y, z] of [[0.10, 0.097], [0.20, 0.092], [0.28, 0.095], [0.44, 0.107]]) mk(sph(0.007, 8, 6), trim, torso, 0, y, z);   // Knöpfe
+  const collar = mk(new THREE.TorusGeometry(0.058, 0.013, 8, 20), trim, torso, 0, 0.556, 0.004); collar.rotation.x = Math.PI / 2; collar.scale.y = 0.85;
+  mk(cyl(0.04, 0.046, 0.09), skin, torso, 0, 0.59, 0.004);                                                    // Hals
+  const head = W.head = new THREE.Group(); head.position.set(0, 0.69, 0.012); torso.add(head);
+  mk(sph(0.098, 20, 14), skin, head).scale.set(0.93, 1.08, 1);
+  for (const s of [-1, 1]) {
+    mk(sph(0.02, 10, 8), skin, head, s * 0.089, -0.008, -0.004).scale.set(0.45, 1, 0.7);                      // Ohren
+    mk(sph(0.009, 10, 8), dark, head, s * 0.033, 0.012, 0.0885).scale.set(1, 1.1, 0.5);                       // Augen
+    mk(bx(0.028, 0.005, 0.006), hair, head, s * 0.034, 0.033, 0.0855);                                        // Brauen
+  }
+  mk(sph(0.011, 10, 8), skin, head, 0, -0.012, 0.096).scale.set(0.85, 1.25, 1.1);                             // Nase
+  mk(new THREE.TorusGeometry(0.02, 0.003, 6, 12, Math.PI * 0.6), lip, head, 0, -0.03, 0.0855).rotation.z = Math.PI * 1.2;   // Mund
+  const hr = mk(new THREE.SphereGeometry(0.1, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), hair, head, 0, 0.006, -0.006);
+  hr.scale.set(0.96, 1.1, 1.04); hr.rotation.x = -0.7;                                                        // Haare
+  const hn = mk(new THREE.SphereGeometry(0.108, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.52), net, head, 0, 0.014, -0.014);
+  hn.scale.set(1, 1.06, 1.1); hn.rotation.x = -0.62; hn.castShadow = false;                                   // Haarnetz
+
+  // Exoskelett – Rückenmodul: Polster am Rücken, davor abgesetzt der Rahmen mit Antriebsmodul, Akku und Statusleuchte
+  mk(bx(0.17, 0.06, 0.03), pad, torso, 0, 0.16, -0.107);
+  for (const y of [0.13, 0.47]) mk(bx(0.156, 0.016, 0.016), exoFrame, torso, 0, y, -0.134);
+  mk(bx(0.19, 0.2, 0.055), exoShell, torso, 0, 0.33, -0.172);
+  for (const y of [0.225, 0.435]) mk(bx(0.194, 0.02, 0.059), exoFrame, torso, 0, y, -0.172);
+  mk(bx(0.03, 0.01, 0.004), M(0x1c5c35, { emissive: 0x22c55e, emissiveIntensity: 1.6 }), torso, 0.06, 0.40, -0.2015);
+  mk(bx(0.11, 0.06, 0.045), exoFrame, torso, 0, 0.175, -0.166);
+  bar(strap, torso, 0.028, 0.007, [-0.095, 0.36, 0.09], [0, 0.36, 0.105]); bar(strap, torso, 0.028, 0.007, [0, 0.36, 0.105], [0.095, 0.36, 0.09]);   // Brustgurt
+  mk(bx(0.036, 0.04, 0.012), exoShell, torso, 0, 0.36, 0.109);
+  for (const s of [-1, 1]) {
+    mk(bx(0.07, 0.07, 0.03), pad, torso, s * 0.07, 0.42, -0.11);
+    mk(bx(0.016, 0.35, 0.016), exoFrame, torso, s * 0.07, 0.30, -0.134);
+    // Schultergurt: vorn über die Brust, über die Schulter, hinten zum Rahmen
+    const sx = s * 0.095;
+    [[0.31, 0.085], [0.48, 0.094], [0.522, 0.078], [0.548, 0.048], [0.562, 0], [0.548, -0.048], [0.522, -0.078], [0.47, -0.126]]
+      .reduce((u, v) => { bar(strap, torso, 0.04, 0.007, [sx, u[0], u[1]], [sx, v[0], v[1]]); return v; });
+    bar(exoFrame, torso, 0.03, 0.02, [s * 0.198, 0.03, -0.02], [s * 0.07, 0.135, -0.134]);   // Strebe Hüftantrieb → Rückenrahmen
+  }
+  // Exoskelett – Hüftgurt (geht beim Vorbeugen mit dem Rumpf mit) und die beiden Antriebe auf der Hüftgelenkachse
+  mk(new THREE.CylinderGeometry(0.18, 0.18, 0.06, 24, 1, true), strap, torso, 0, 0.045, 0).scale.z = 0.62;
+  mk(bx(0.05, 0.045, 0.012), exoShell, torso, 0, 0.045, 0.114);
+  for (const s of [-1, 1]) {
+    mk(cyl(0.06, 0.06, 0.046, 20), exoFrame, pelvis, s * 0.2, 0, 0).rotation.z = Math.PI / 2;
+    mk(cyl(0.044, 0.044, 0.052, 20), exoShell, pelvis, s * 0.202, 0, 0).rotation.z = Math.PI / 2;
+  }
+  W.arms = [-1, 1].map(s => {
+    const sh = new THREE.Group(); sh.position.set(s * 0.2, 0.49, 0); sh.rotation.order = 'XYZ'; torso.add(sh);
+    mk(sph(0.062), coat, sh); mk(cyl(0.052, 0.044, 0.29), coat, sh, 0, -0.145, 0);
+    const el = new THREE.Group(); el.position.y = -0.29; sh.add(el);
+    mk(sph(0.044), coat, el); mk(cyl(0.043, 0.035, 0.235), coat, el, 0, -0.1175, 0);
+    mk(cyl(0.038, 0.038, 0.028), trim, el, 0, -0.232, 0);                                    // Bündchen
+    mk(sph(0.04), glove, el, 0, -0.282, 0).scale.set(0.52, 1.2, 0.92);                        // Hand im Handschuh
+    mk(sph(0.015, 8, 6), glove, el, -s * 0.006, -0.262, 0.034).scale.set(1, 1.5, 1);          // Daumen
+    return { s, sh, el };
+  });
+  W.legs = [-1, 1].map(s => {
+    const hip = new THREE.Group(); hip.position.set(s * 0.085, 0, 0); pelvis.add(hip);
+    mk(cyl(0.074, 0.06, 0.43), trous, hip, 0, -0.215, 0);
+    const knee = new THREE.Group(); knee.position.y = -0.43; hip.add(knee);
+    mk(sph(0.06), trous, knee); mk(cyl(0.057, 0.043, 0.42), trous, knee, 0, -0.21, 0);
+    const foot = new THREE.Group(); foot.position.y = -0.42; knee.add(foot);
+    mk(bx(0.098, 0.02, 0.234), sole, foot, 0, -0.04, 0.055);
+    mk(bx(0.092, 0.046, 0.17), shoeUp, foot, 0, -0.008, 0.03);
+    mk(sph(0.046), shoeUp, foot, 0, -0.012, 0.115).scale.set(1, 0.62, 1.25);
+    // Exoskelett am Bein: Strebe vom Hüftantrieb aussen am Oberschenkel entlang, vorn eine gepolsterte Schale mit Gurt
+    bar(exoFrame, hip, 0.018, 0.034, [s * 0.103, -0.33, 0.004], [s * 0.116, -0.02, 0]);
+    mk(arc(0.08, 0.077, 0.1, -1.25, 1.25), exoShell, hip, 0, -0.3, 0);
+    mk(arc(0.073, 0.07, 0.085, -1.2, 1.2), pad, hip, 0, -0.3, 0);
+    mk(arc(0.074, 0.071, 0.035, 1.25, 2 * Math.PI - 1.25), strap, hip, 0, -0.3, 0);
+    mk(bx(0.034, 0.05, 0.03), exoFrame, hip, s * 0.09, -0.3, 0.014);
+    return { s, hip, knee, foot };
+  });
+}
+const lbW = labelSprite('Mitarbeiter mit Exoskelett', 0.34), lbPal = labelSprite('Palette · 0/12', 0.3);
+lbPal.position.set(PAL_X, 1.3, PAL_Z);
+const lbE = labelSprite('Kartonaufrichter', 0.3); lbE.position.set((BOX_X + MAG_X) / 2, ER_Y.axis + 0.12, FEED_Z);
+const lbF = labelSprite('Klappenfalter', 0.26); lbF.position.set(FOLD_X, BOX_FLOOR + BOX_H + 0.44, Z2);
+const lbT = labelSprite('Klebeband', 0.22); lbT.position.set(TAPE_X, BOX_FLOOR + BOX_H + 0.24, Z2);
+labels.push(lbW, lbPal, lbE, lbF, lbT);
+labels.forEach(l => { l.userData.w = l.scale.x; });
+const CARRY = new V3(0, 0.95, 0.27), VIEW = new V3(0, 1.08, 0.3), HOLDB = new V3(0, 1.0, 0.27), _wt = new V3();
+// Weltpunkt → Koordinaten der Figur (x seitlich, z nach vorn)
+function wLocal(v, out) { const dx = v.x - W.x, dz = v.z - W.z, c = Math.cos(W.h), n = Math.sin(W.h); return out.set(dx * c - dz * n, v.y, dx * n + dz * c); }
+function wSync() { W.g.position.set(W.x, 0, W.z); W.g.rotation.y = W.h; }
+function wGo(pts, face, next) { W.path = pts.map(q => ({ x: q[0], z: q[1] })); W.face = face; W.next = next; W.st = 'go'; }
+// Der Weg zwischen Linienende und Prüfplatz führt vorn am Kartonaufrichter vorbei
+function wRoute(tx, tz) {
+  const far = (W.x > 1.4) !== (tx > 1.4);
+  return [...(far ? (tx < W.x ? WP.via : [...WP.via].reverse()) : []), [tx, tz]];
+}
+function stepWorker(dt) {
+  const clamp = u => Math.max(0, Math.min(1, u));
+  let tgt = null, moving = false;
+  if (W.st === 'idle') {
+    // Kartons haben Vorrang; ist keiner abholbereit, werden ausgeschleuste Blister geprüft
+    const c = cartons.find(o => o.st === 'ready'), q = qcQueue[0];
+    if (c && PAL.st === 'dock' && PAL.count < PAL.cap) { W.hold = c; wGo(wRoute(...WP.pick), Math.PI, 'lift'); }
+    else if (q && q.state === 'qc') { W.hold = q; wGo(wRoute(...WP.qc), Math.PI, 'inspect'); }
+    else if (Math.hypot(W.x - WP.pick[0], W.z - WP.pick[1]) > 0.02) wGo(wRoute(...WP.pick), Math.PI, 'idle');
+  }
+  if (W.st === 'go') {
+    const q = W.path[0], carry = W.hold && W.hold.st === 'carried';
+    if (q && Math.hypot(q.x - W.x, q.z - W.z) < 0.005) { W.x = q.x; W.z = q.z; W.path.shift(); }   // steht schon dort: kein Umdrehen
+    else if (q) {
+      const dx = q.x - W.x, dz = q.z - W.z, d = Math.hypot(dx, dz), dh = wrap(Math.atan2(dx, dz) - W.h);
+      W.h += Math.max(-5 * dt, Math.min(5 * dt, dh));
+      if (Math.abs(dh) < 0.9) {
+        const v = (carry ? 0.85 : 1.1) * dt;
+        if (d <= v) { W.x = q.x; W.z = q.z; W.path.shift(); } else { W.x += dx / d * v; W.z += dz / d * v; }
+        W.ph += v * 4.83; moving = true;
+      }
+    } else {
+      const dh = wrap(W.face - W.h); W.h += Math.max(-5 * dt, Math.min(5 * dt, dh));
+      if (Math.abs(dh) < 0.03) { W.h = W.face; W.st = W.next; W.t = 0; }
+    }
+    if (carry) { tgt = _wt.copy(CARRY).setY(CARRY.y + BOX_H / 2); W.hw = 0.135; }
+    else if (W.hold && W.hold.state === 'hand') { tgt = _wt.copy(HOLDB).setY(HOLDB.y + 0.014); W.hw = 0.105; }
+  } else if (W.st === 'lift') {
+    // Karton von der Rollenbahn aufnehmen: hinlangen, greifen, aufrichten
+    const c = W.hold; W.t += dt; W.hw = 0.135;
+    if (W.t < 0.5) tgt = wLocal(c.g.position, _wt).setY(c.g.position.y + BOX_H / 2);
+    else {
+      if (c.st === 'ready') { c.st = 'carried'; wSync(); W.g.attach(c.g); c.p0 = c.g.position.clone(); }
+      c.g.position.lerpVectors(c.p0, CARRY, minJerk(clamp((W.t - 0.5) / 0.7)));
+      tgt = _wt.copy(c.g.position).setY(c.g.position.y + BOX_H / 2);
+      if (W.t >= 1.2) wGo([[WP.standX, PAL_Z + palSlot(PAL.count).z]], Math.PI / 2, 'lower');
+    }
+  } else if (W.st === 'lower') {
+    // Karton auf dem nächsten freien Stapelplatz absetzen
+    const c = W.hold; W.hw = 0.135;
+    if (W.t === 0) { W.slot = palSlot(PAL.count); W.sl = wLocal(_wt.set(PAL.x + W.slot.x, W.slot.y, PAL_Z + W.slot.z), new V3()); }
+    W.t += dt;
+    if (W.t < 0.75) { c.g.position.lerpVectors(CARRY, W.sl, minJerk(W.t / 0.75)); tgt = _wt.copy(c.g.position).setY(c.g.position.y + BOX_H / 2); }
+    else {
+      if (c.st === 'carried') {
+        c.st = 'pallet'; wSync(); PAL.g.attach(c.g); c.g.position.copy(W.slot); c.g.rotation.set(0, -Math.PI / 2, 0);
+        PAL.cartons.push(c); PAL.count++; K.pal++;
+      }
+      if (W.t >= 1.15) { W.hold = null; W.st = 'idle'; }
+    }
+  } else if (W.st === 'inspect') {
+    // Ausgeschleusten Blister vom Prüfplatz nehmen und von Hand prüfen
+    const b = W.hold;
+    if (W.t === 0 && !(blisters.includes(b) && b.state === 'qc' && qcQueue[0] === b)) { W.hold = null; W.st = 'idle'; }
+    else {
+      W.t += dt; W.hw = 0.105;
+      if (W.t < 0.5) tgt = wLocal(b.group.position, _wt).setY(b.group.position.y + 0.014);
+      else {
+        if (b.state === 'qc') {
+          b.state = 'hand'; qcQueue = qcQueue.filter(o => o !== b); wSync(); W.g.attach(b.group);
+          b.group.rotation.set(0, -W.h, 0); b.p0 = b.group.position.clone();
+        }
+        const up = minJerk(clamp((W.t - 0.5) / 0.5)), dn = minJerk(clamp((W.t - 2.0) / 0.4));
+        b.group.position.lerpVectors(b.p0, VIEW, up).lerp(HOLDB, dn);
+        b.group.rotation.x = -(0.3 + 0.05 * Math.sin(W.t * 5)) * up * (1 - dn);   // zum Prüfen leicht zum Gesicht kippen
+        tgt = _wt.copy(b.group.position).setY(b.group.position.y + 0.014);
+        if (W.t >= 2.4) wGo([WP.crate], Math.PI, 'toss');
+      }
+    }
+  } else if (W.st === 'toss') {
+    // Geprüften Blister in die Kiste für die Nacharbeit legen
+    const b = W.hold; W.hw = 0.105;
+    if (W.t === 0) {
+      // In der Kiste liegen höchstens drei Blister sichtbar übereinander; der unterste macht Platz
+      if (crate.length >= 3) removeBlister(crate.shift());
+      W.cp = new V3(REWORK.x + (Math.random() - 0.5) * 0.05, CRATE_Y + crate.length * 0.042, REWORK.z);
+      W.sl = wLocal(W.cp, new V3());
+    }
+    W.t += dt;
+    const k = minJerk(clamp(W.t / 0.7));
+    b.group.position.lerpVectors(HOLDB, W.sl, k); b.group.position.y += 0.05 * Math.sin(Math.PI * k);
+    tgt = _wt.copy(b.group.position).setY(b.group.position.y + 0.014);
+    if (W.t >= 0.7) {
+      wSync(); scene.attach(b.group); b.group.position.copy(W.cp); b.group.rotation.set(0, (Math.random() - 0.5) * 0.12, 0);
+      b.state = 'crate'; crate.push(b);
+      K.rework++; log(`Blister ${b.no} von Hand geprüft → Nacharbeit`); W.hold = null; W.st = 'idle';
+    }
+  }
+  crate.forEach((q, i) => { q.group.position.y += (CRATE_Y + i * 0.042 - q.group.position.y) * Math.min(1, 8 * dt); });
+  // Haltung: Hocke und Vorbeuge so wählen, dass die Hände das Ziel erreichen; Arme über Zwei-Gelenk-IK
+  if (tgt) W.tg.copy(tgt);
+  const kk = Math.min(1, 9 * dt), l1 = 0.29, l2 = 0.275;
+  W.ik += ((tgt ? 1 : 0) - W.ik) * kk; W.walk += ((moving ? 1 : 0) - W.walk) * Math.min(1, 10 * dt);
+  const drop = 0.2 * clamp((0.95 - W.tg.y) / 0.5) * W.ik;
+  let lean = 0;
+  for (; lean < 1; lean += 0.03) if (Math.hypot(W.tg.z - 0.39 * Math.sin(lean), W.tg.y - (HIP - drop + 0.49 * Math.cos(lean))) <= 0.53) break;
+  W.lean += (lean * W.ik - W.lean) * kk; W.drop += (drop - W.drop) * kk;
+  const a = Math.sqrt(W.drop / 0.45), sw = Math.sin(W.ph), amp = (W.ik > 0.5 ? 0.3 : 0.42) * W.walk;
+  W.pelvis.position.set(0, HIP - W.drop - 0.006 * W.walk * (1 - Math.cos(2 * W.ph)), -0.1 * Math.sin(W.lean));
+  W.torso.rotation.x = W.lean; W.head.rotation.x = -0.45 * W.lean;
+  // Wenn nichts zu tun ist, schaut sich die Person um und verlagert leicht das Gewicht
+  W.life += dt; const calm = (1 - W.ik) * (1 - W.walk);
+  W.head.rotation.y = 0.5 * Math.sin(W.life * 0.45) * calm; W.torso.rotation.z = 0.014 * Math.sin(W.life * 1.1) * calm;
+  W.legs.forEach(l => {
+    const ph = W.ph + (l.s > 0 ? Math.PI : 0);
+    l.hip.rotation.x = -a - 0.118 * Math.sin(W.lean) - amp * Math.sin(ph);
+    l.knee.rotation.x = 2.05 * a + 0.8 * W.walk * Math.max(0, Math.cos(ph));
+    l.foot.rotation.x = -(l.hip.rotation.x + l.knee.rotation.x) * (1 - 0.5 * W.walk);   // Fuss bleibt in der Hocke flach am Boden
+  });
+  const sy = HIP - W.drop + 0.49 * Math.cos(W.lean), sz = 0.39 * Math.sin(W.lean);
+  W.arms.forEach(m => {
+    const dy = W.tg.y - sy, dz = W.tg.z - sz, d = Math.max(0.12, Math.min(Math.hypot(dy, dz), l1 + l2 - 0.004));
+    const e = Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2))));
+    const t1 = Math.atan2(dz, -dy) - Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d))));
+    const fx = -m.s * 0.35 * sw * W.walk;   // freier Arm schwingt gegengleich zum Bein
+    m.sh.rotation.x = fx + (-t1 - W.lean - fx) * W.ik;
+    m.el.rotation.x = -0.2 + (-(Math.PI - e) + 0.2) * W.ik;
+    m.sh.rotation.z = m.s * 0.1 + (Math.asin(Math.max(-1, Math.min(1, m.s * (W.hw - 0.2) / d))) - m.s * 0.1) * W.ik;
+  });
+  wSync(); lbW.position.set(W.x, 1.85, W.z);
+}
+// FTS: volle Palette ins Lager bringen und mit leerer Palette zurückkehren
+function stepPallet(dt) {
+  const D = 8, T = 9;
+  if (PAL.st === 'dock') {
+    if (PAL.count >= PAL.cap && W.st !== 'lower') { PAL.st = 'away'; PAL.t = 0; log('Palette voll → FTS bringt sie ins Lager'); }
+  } else {
+    PAL.t += dt;
+    if (PAL.st === 'away') {
+      PAL.x = PAL_X + D * minJerk(Math.min(1, PAL.t / T));
+      if (PAL.t >= T + 1.5) { [...PAL.cartons].forEach(removeCarton); PAL.cartons = []; PAL.count = 0; K.pallets++; PAL.st = 'back'; PAL.t = 0; }
+    } else {
+      PAL.x = PAL_X + D * (1 - minJerk(Math.min(1, PAL.t / T)));
+      if (PAL.t >= T) { PAL.st = 'dock'; PAL.x = PAL_X; log('FTS mit leerer Palette angedockt'); }
+    }
+  }
+  PAL.g.position.x = PAL.x; lbPal.position.x = PAL.x;
+  PAL.beacon.emissiveIntensity = PAL.st !== 'dock' && Math.sin(simT * 12) > 0 ? 2.4 : 0.1;
+  setLabel(lbPal, PAL.st === 'away' ? 'FTS → Lager' : PAL.st === 'back' ? 'FTS · leere Palette' : `Palette · ${PAL.count}/${PAL.cap}`);
+}
 
 /* ---------------- Guetzli ---------------- */
 // Schokoladentafel (Milchschokolade): erhöhter Rahmen, glatte Fläche, Mittelfeld mit gestepptem Rand und Schriftzug.
@@ -1207,7 +1712,10 @@ function poseRobot() {
 
 /* ---------------- Zustand ---------------- */
 let cookies = [], blisters = [], simT = 0, acc = 0, nextId = 1, binCount = 0;
-const K = { placed: 0, full: 0, part: 0, broken: 0, missed: 0, cartons: 0, times: [] };
+// Nicht jedes Guetzli passt aufs Band (zu dicht liegende entfallen): gemessener Anteil, anfangs vom Erfahrungswert 0.945 gestützt
+let spawnTry = 0, spawnOk = 0;
+const fitRate = () => (spawnOk + 0.945 * 150) / (spawnTry + 150);
+const K = { placed: 0, full: 0, part: 0, broken: 0, missed: 0, cartons: 0, checked: 0, ok: 0, rej: 0, rework: 0, pal: 0, pallets: 0, times: [] };
 const logEl = $('log'); let logItems = [];
 function log(text, bad) {
   logItems.unshift({ text, bad }); logItems = logItems.slice(0, 7);
@@ -1215,6 +1723,7 @@ function log(text, bad) {
 }
 
 function spawnCookie() {
+  spawnTry++;
   const broken = Math.random() < S.broken;
   for (let k = 0; k < 6; k++) {
     const x = -1.02 - Math.random() * 0.03, z = Z1 + (Math.random() * 2 - 1) * 0.07;
@@ -1222,7 +1731,7 @@ function spawnCookie() {
     const obj = makeCookie(broken);
     const yaw = Math.random() * Math.PI * 2;
     obj.position.set(x, BELT_Y + COOKIE.H, z); obj.rotation.y = yaw; scene.add(obj);
-    cookies.push({ id: nextId++, obj, broken, yaw, state: 'belt', detected: false, claimed: false });
+    cookies.push({ id: nextId++, obj, broken, yaw, state: 'belt', detected: false, claimed: false }); spawnOk++;
     return;
   }
 }
@@ -1288,6 +1797,11 @@ function tryStartCycle() {
     { dur: 0.05 / f, tgt: placePose, track: true, w: [0, 1], sync: true, end: () => {
       R.vac = false; b.group.attach(c.obj); b.group.remove(mPlace);
       c.obj.position.copy(slotLocal(si, tilt)); c.obj.rotation.set(tilt, PSI_PLACE, 0, 'YXZ');
+      // Selten verrutscht ein Guetzli beim Ablegen und liegt verdreht im Fach → Fall für die Endkontrolle
+      if (Math.random() < S.slip) {
+        c.slip = true; c.obj.position.y += 0.004;
+        c.obj.rotation.set(tilt * 0.35, PSI_PLACE + (Math.random() < 0.5 ? -1 : 1) * (0.4 + Math.random() * 0.35), 0.1, 'YXZ');
+      }
       c.state = 'placed'; c.blister = b; b.slots[si].filled = true; K.placed++; K.times.push(simT);
       // nur das längste Auswertefenster (30 s) behalten, sonst wächst die Liste unbegrenzt
       while (K.times[0] < simT - 30) K.times.shift();
@@ -1363,51 +1877,101 @@ function step(dt) {
       if (o.position.y <= floorY) { o.position.y = floorY; o.rotation.z = 0; c.state = 'bin'; c.binIdx = binCount++; }
     }
   }
-  // Ist ein Karton bereit, fällt der Blister am Bandende hinein; sonst staut er sich am Stopper
+  // Ist ein Karton bereit, gleitet der Blister über die Rutsche hinein; sonst staut er sich am Stopper
   const ready = cartons.find(c => c.st === 'fill' && c.reserved < BOX_CAP);
-  let hold = ready ? Infinity : 0.96;
+  let hold = ready ? Infinity : HOLD_X;
+  const passing = blisters.some(b => (b.state === 'belt' || b.state === 'slide') && b.group.position.x > HOLD_X + 0.003);
+  stopBar.position.y += ((ready || passing ? BELT_Y + 0.075 : BELT_Y + 0.013) - stopBar.position.y) * Math.min(1, 14 * dt);
   for (const b of [...blisters]) {
     if (b.lidT > 0) {
       b.lidT = Math.max(0, b.lidT - dt / 0.18); b.lid.position.y = 0.05 * minJerk(b.lidT);
       if (b.lidT === 0) cookies.forEach(c => { if (c.blister === b) c.obj.visible = false; });
     }
     if (b.state === 'belt') {
-      b.group.position.x = Math.min(b.group.position.x + S.v2 * dt, hold);
+      b.group.position.x = Math.max(b.group.position.x, Math.min(b.group.position.x + S.v2 * dt, hold));
       hold = b.group.position.x - 0.205;   // nachfolgende Blister stauen dahinter auf
-      if (!b.checked && b.group.position.x > 0.55) {
-        b.checked = true; b.full = b.slots.every(s => s.filled);
-        if (b.full) K.full++;
-        else { K.part++; andon.alertT = 0.75; b.parts.forEach(p => p.material = trayBadMat); }
+      if (!b.checked && b.group.position.x > QC_X) {
+        // Kamera 2: Vollständigkeit und Lage prüfen
+        b.checked = true; b.full = b.slots.every(s => s.filled); b.no = ++K.checked;
+        const slipped = cookies.filter(c => c.blister === b && c.slip);
+        b.ok = b.full && !slipped.length; cam2FlashT = 1; qcMsgT = 1.8;
+        if (b.full) K.full++; else K.part++;
+        if (b.ok) { K.ok++; setLabel(lbQ, 'Endkontrolle: i. O.'); log(`Blister ${b.no}: Endkontrolle i. O.`); }
+        else {
+          K.rej++; andon.alertT = 0.75; b.parts.forEach(p => p.material = trayBadMat);
+          // Befund markieren: verrutschte Guetzli und leere Fächer
+          const ta = S.tilt * DEG;
+          slipped.forEach(c => c.obj.add(detectionFrame(0xff3344)));
+          b.slots.forEach((sl, i) => {
+            if (sl.filled) return;
+            const f = detectionFrame(0xff3344); f.position.copy(slotLocal(i, ta)); f.rotation.set(ta, PSI_PLACE, 0, 'YXZ'); b.group.add(f);
+          });
+          const n = b.slots.filter(sl => sl.filled).length;
+          setLabel(lbQ, 'n. i. O. → Prüfplatz');
+          log(`Blister ${b.no} n. i. O. (${b.full ? 'Lagefehler' : n + '/8 Guetzli'}) → Prüfplatz`, true);
+          if (qcQueue.length >= QL.cap) { K.rework++; removeBlister(qcQueue.find(q => q !== W.hold)); }   // Prüfplatz voll: ältester Blister geht direkt in die Nacharbeit
+          b.state = 'push'; b.pt = 0; b.group.position.x = QC_X; qcQueue.push(b);
+        }
       }
       if (!b.lidded && b.group.position.x >= LID_X) {
         b.lidded = true;
-        if (b.full) { b.lid.visible = true; b.lidT = 1; b.lid.position.y = 0.05; }
+        if (b.ok) { b.lid.visible = true; b.lidT = 1; b.lid.position.y = 0.05; }
       }
-      if (b.group.position.x > 0.96 && ready && ready.reserved < BOX_CAP) {
-        b.state = 'drop'; b.vy = 0; b.carton = ready; b.layer = ready.reserved++;
+      if (b.group.position.x >= CHUTE_X && ready && ready.reserved < BOX_CAP) {
+        b.state = 'slide'; b.st = 0; b.carton = ready; b.layer = ready.reserved++;
         b.tx = BOX_X + (Math.random() - 0.5) * 0.012; b.tz = Z2 + (Math.random() - 0.5) * 0.01;
       }
+    } else if (b.state === 'push') {
+      // Ausschleuser schiebt den Blister quer über das Übergabeblech bis auf die Rutsche
+      b.pt = Math.min(1, b.pt + dt / 0.55);
+      const z = Z2 + (QL.zp - Z2) * minJerk(b.pt), r = Math.max(0, Math.min(1, (z - Z2 - 0.005) / 0.1));
+      b.group.position.z = z; b.group.position.y = BELT_Y + 0.010 * r * r * (3 - 2 * r);
+      b.group.rotation.x = -0.05 * Math.sin(Math.PI * r);
+      PU.z = z - 0.097;   // Schieberplatte liegt an der Blisterkante an
+      if (b.pt === 1) { b.state = 'slideQ'; b.vq = 0.1; }
+    } else if (b.state === 'slideQ' || b.state === 'qc') {
+      // Auf der Rutsche zum Prüfplatz gleiten und hinter dem Vordermann aufschliessen
+      const zt = QL.zq - Math.max(0, qcQueue.indexOf(b)) * QL.gap;
+      if (b.group.position.z < zt - 1e-4) {
+        b.vq = Math.min(0.5, (b.vq || 0.05) + 1.6 * dt);
+        qcSurface(b, Math.min(zt, b.group.position.z + b.vq * dt)); b.state = 'slideQ';
+      } else if (b.state === 'slideQ') { b.state = 'qc'; b.vq = 0; }
+    } else if (b.state === 'slide') {
+      // Über die Bandkante kippen, dann beschleunigt über das Blech bis zur Lippe gleiten
+      b.st = Math.min(1, b.st + dt / 0.6);
+      const w = Math.pow(b.st, 1.6), k = Math.min(w / 0.3, 1), m = Math.max(0, (w - 0.3) / 0.7);
+      const ax = CH.x0 + 0.028, ay = CH.y0 - 0.028 * Math.tan(CH.ang);
+      b.group.position.x = CHUTE_X + (ax - CHUTE_X) * k + (CH.x1 + 0.005 - ax) * m;
+      b.group.position.y = BELT_Y + (ay - BELT_Y) * k + (CH.y1 - 0.003 - ay) * m;
+      b.group.rotation.z = -CH.ang * k * k * (3 - 2 * k);
+      if (b.st === 1) { b.state = 'drop'; b.vy = -0.35; }
     } else if (b.state === 'drop') {
       const c = b.carton, targetY = BOX_FLOOR + 0.008 + b.layer * 0.042;
       b.vy -= 9.81 * dt; b.group.position.y += b.vy * dt;
-      b.group.position.x += (b.tx - b.group.position.x) * Math.min(1, 7 * dt);
-      b.group.position.z += (b.tz - b.group.position.z) * Math.min(1, 7 * dt);
-      b.group.rotation.z = -0.25 * Math.max(0, Math.min(1, (b.group.position.y - targetY) / (BELT_Y - targetY)));
+      b.group.position.x += (b.tx - b.group.position.x) * Math.min(1, 9 * dt);
+      b.group.position.z += (b.tz - b.group.position.z) * Math.min(1, 9 * dt);
+      b.group.rotation.z = -CH.ang * Math.max(0, Math.min(1, (b.group.position.y - targetY) / (CH.y1 - targetY)));
       if (b.group.position.y <= targetY) {
         b.group.position.set(b.tx, targetY, b.tz); b.group.rotation.z = 0; b.state = 'box';
         c.g.attach(b.group); c.blisters.push(b); c.count++;   // Blister fährt ab jetzt mit dem Karton mit
-        if (c.count >= BOX_CAP) { c.st = 'close'; c.t = 0; }
+        if (c.count >= BOX_CAP) { c.st = 'full'; c.t = 0; }
       }
     }
   }
   const inBin = cookies.filter(c => c.state === 'bin');
   if (inBin.length > 30) { const old = inBin.slice(0, inBin.length - 30); old.forEach(c => scene.remove(c.obj)); cookies = cookies.filter(c => !old.includes(c)); }
 
+  if (!blisters.some(b => b.state === 'push')) PU.z = Math.max(PU.park, PU.z - 0.7 * dt);
+  pushPlate.position.z = PU.z;
+  setRod(pushRod, _pa.set(QC_X, BELT_Y + 0.036, 0.1), _pb.set(QC_X, BELT_Y + 0.036, Math.max(0.101, PU.z - 0.003)));
+  if (qcMsgT > 0 && (qcMsgT -= dt) <= 0) setLabel(lbQ, 'Endkontrolle');
+  cam2FlashT = Math.max(0, cam2FlashT - dt / 0.14);
   camFlashT = Math.max(0, camFlashT - dt / 0.14);
   andon.alertT = Math.max(0, andon.alertT - dt);
   const activeDip = Math.max(0, ...blisters.map(b => b.lidT ? Math.sin(Math.PI * b.lidT) : 0));
   lidStamp.position.y = BELT_Y + 0.12 - 0.065 * activeDip;
   stepCartons(dt);
+  stepWorker(dt); stepPallet(dt);
   stepRobot(dt);
 
   // Verlauf: jede Sekunde ein Messpunkt (gleitendes 10-s-Fenster)
@@ -1423,11 +1987,16 @@ const H = { data: [], lastT: 0, lastBusy: 0, dirty: true };
 
 function reset() {
   cookies.forEach(c => { if (c.obj.parent) c.obj.parent.remove(c.obj); });
-  blisters.forEach(b => scene.remove(b.group));
+  blisters.forEach(b => { if (b.group.parent) b.group.parent.remove(b.group); });
   cookies = []; blisters = []; simT = 0; acc = 0; nextId = 1; binCount = 0;
-  Object.assign(K, { placed: 0, full: 0, part: 0, broken: 0, missed: 0, cartons: 0, times: [] });
-  cartons.forEach(c => scene.remove(c.g));
-  cartons = [makeCarton(BOX_X, Z2, 'fill'), makeCarton(BOX_X, FEED_Z, 'wait')];
+  Object.assign(K, { placed: 0, full: 0, part: 0, broken: 0, missed: 0, cartons: 0, checked: 0, ok: 0, rej: 0, rework: 0, pal: 0, pallets: 0, times: [] });
+  qcQueue = []; crate = []; PU.z = PU.park; cam2FlashT = 0; qcMsgT = 0; setLabel(lbQ, 'Endkontrolle');
+  cartons.forEach(c => { if (c.g.parent) c.g.parent.remove(c.g); });
+  cartons = [makeCarton(BOX_X, Z2, 'fill'), makeCarton(BOX_X, FEED_Z, 'wait')]; FS.k = 0; FS.p = 0;
+  Object.assign(ER, { st: 'idle', t: 0, x: MAG_X, y: ER_Y.top, c: null });
+  Object.assign(PAL, { x: PAL_X, st: 'dock', t: 0, count: 0, cartons: [] });
+  Object.assign(W, { x: WP.pick[0], z: WP.pick[1], h: Math.PI, st: 'idle', t: 0, path: [], hold: null, lean: 0, drop: 0, ik: 0, walk: 0, ph: 0 });
+  stepWorker(0); stepPallet(0);
   Object.assign(R, { seg: null, queue: [], vac: false, yaw: 0, tilt: 0, busy: 0, w1: 0, w2: 0, aim: null }); R.P.set(0, BELT_Y + 0.2, 0);
   D.b1 = 0; D.b2 = 0;
   Object.assign(H, { data: [], lastT: 0, lastBusy: 0, dirty: true }); trailBuf.length = 0;
@@ -1443,7 +2012,7 @@ function reset() {
     const c = cookies[cookies.length - 1]; if (!c) continue;
     c.obj.position.x = -1.02 + Math.random() * 0.62;
   }
-  K.placed = 0;
+  K.placed = 0; spawnTry = 0; spawnOk = 0;
 }
 
 /* ---------------- UI ---------------- */
@@ -1451,8 +2020,9 @@ const sliders = [
   { k: 'speed', label: 'Robotergeschwindigkeit', min: 0.5, max: 2.5, step: 0.1, fmt: v => `${v.toFixed(1)}×`, hint: v => `Taktzeit ≈ ${(1.05 / v).toFixed(2)} s → max. ≈ ${Math.round(60 * v / 1.05)} Picks/min` },
   { k: 'supply', label: 'Guetzli-Zufuhr', min: 10, max: 140, step: 5, fmt: v => `${v} /min` },
   { k: 'v1', label: 'Band 1 (Guetzli)', min: 30, max: 150, step: 5, scale: 1000, fmt: v => `${v} mm/s` },
-  { k: 'v2', label: 'Band 2 (Blister)', min: 10, max: 80, step: 1, scale: 1000, fmt: v => `${v} mm/s`, hint: v => `Bedarf bei aktueller Zufuhr ≈ ${Math.round(S.supply * (1 - S.broken) / 8 * 260 / 60)} mm/s` },
+  { k: 'v2', label: 'Band 2 (Blister)', min: 10, max: 80, step: 1, scale: 1000, fmt: v => `${v} mm/s`, hint: v => `Passend zur Zufuhr: ≈ ${Math.floor(S.supply * fitRate() * (1 - S.broken) / 8 * 260 / 60)} mm/s · schneller: Blister unvollständig` },
   { k: 'broken', label: 'Bruchanteil', min: 0, max: 30, step: 1, scale: 100, fmt: v => `${v} %` },
+  { k: 'slip', label: 'Ablagefehler (Guetzli verrutscht)', min: 0, max: 5, step: 0.1, scale: 100, fmt: v => `${v} %`, hint: v => `≈ ${Math.round((1 - Math.pow(1 - v, 8)) * 100)} % der Blister fallen in der Endkontrolle auf` },
   { k: 'tilt', label: 'Ablagewinkel Schwenkmodul', min: 0, max: 40, step: 1, fmt: v => `${v}°` }
 ];
 const sl = $('sliders');
@@ -1467,7 +2037,11 @@ function syncSliders() {
     if (s.hint) $('h-' + s.k).textContent = s.hint(S[s.k]);
   }
 }
-for (const s of sliders) $('s-' + s.k).addEventListener('input', e => { S[s.k] = parseFloat(e.target.value) / (s.scale || 1); syncSliders(); });
+for (const s of sliders) $('s-' + s.k).addEventListener('input', e => {
+  S[s.k] = parseFloat(e.target.value) / (s.scale || 1);
+  if (s.k === 'supply' || s.k === 'v1') { spawnTry = 0; spawnOk = 0; }   // Belegung von Band 1 ändert sich: neu messen
+  syncSliders();
+});
 syncSliders();
 
 const playBtn = $('play');
@@ -1478,8 +2052,11 @@ $('reset').addEventListener('click', () => { reset(); setRunning(true); });
 const views = {
   persp: { p: [0.85, 1.98, 2.52], t: [0.1, 0.84, 0] },
   close: { p: [0.44, 1.13, 0.82], t: [0.0, 0.80, 0.05] },
-  top: { p: [0.08, 2.9, 0.02], t: [0.08, BELT_Y, 0] },
-  front: { p: [0.08, 1.05, 2.28], t: [0.08, 0.93, 0] }
+  qc: { p: [-0.35, 1.62, 1.95], t: [0.48, 0.82, 0.38] },
+  end: { p: [0.6, 2.0, 3.15], t: [2.25, 0.88, 0.42] },
+  all: { p: [0.0, 2.8, 5.3], t: [1.3, 0.55, 0.25] },
+  top: { p: [1.3, 5.9, 0.36], t: [1.3, BELT_Y, 0.34] },
+  front: { p: [1.45, 1.15, 5.9], t: [1.45, 0.9, 0] }
 };
 const orbitBtn = $('v-orbit');
 controls.autoRotateSpeed = 1.1;
@@ -1487,15 +2064,14 @@ function setOrbit(on) {
   controls.autoRotate = on;
   orbitBtn.setAttribute('aria-pressed', String(on));
 }
-let activeView = 'persp';
 function setView(k) {
-  activeView = k; setOrbit(false);
+  setOrbit(false);
   camera.position.set(...views[k].p); controls.target.set(...views[k].t); controls.update();
   for (const v of Object.keys(views)) $('v-' + v).setAttribute('aria-pressed', String(v === k));
 }
 for (const v of Object.keys(views)) $('v-' + v).addEventListener('click', () => setView(v));
 orbitBtn.addEventListener('click', () => {
-  if (!controls.autoRotate && activeView === 'top') setView('persp');
+  if (!controls.autoRotate) setView('all');   // der Rundflug kreist um die ganze Linie
   setOrbit(!controls.autoRotate);
 });
 controls.addEventListener('start', () => { if (controls.autoRotate) setOrbit(false); });
@@ -1535,6 +2111,8 @@ function updateUi() {
   $('k-rate').textContent = Math.round(rate);
   $('k-placed').textContent = K.placed; $('k-full').textContent = K.full; $('k-part').textContent = K.part;
   $('k-broken').textContent = K.broken; $('k-missed').textContent = K.missed;
+  $('k-ok').textContent = K.ok; $('k-rej').textContent = K.rej; $('k-rework').textContent = K.rework;
+  $('k-cartons').textContent = K.cartons; $('k-pal').textContent = K.pal; $('k-pallets').textContent = K.pallets;
   ['a1', 'a2', 'a3'].forEach((id, i) => $(id).textContent = `${(R.theta[i] / DEG).toFixed(1)}°`);
   $('a4').textContent = `${(wrap(R.yaw) / DEG).toFixed(1)}°`;
   $('a5').textContent = `${(R.tilt / DEG).toFixed(1)}°`;
@@ -1544,6 +2122,7 @@ function updateUi() {
   $('status').textContent = S.running ? R.status : 'Pausiert';
   $('dot').classList.toggle('wait', !S.running || (R.wait && !R.seg));
   if (H.dirty) { drawChart(); H.dirty = false; }
+  $('h-v2').textContent = sliders[3].hint();   // folgt der gemessenen Zufuhr
   updateEco(rate);
 }
 
@@ -1703,6 +2282,8 @@ function frame() {
   poseRobot();
   ringMat.emissiveIntensity = 0.65 + 2.8 * camFlashT;
   camFlash.intensity = 1.6 * camFlashT;
+  ring2Mat.emissiveIntensity = 0.65 + 2.8 * cam2FlashT;
+  cam2Flash.intensity = 1.6 * cam2FlashT;
   const waitOrPause = !S.running || (R.wait && !R.seg);
   const blinkR = andon.alertT > 0 && Math.sin(andon.alertT * 26) > -0.3;
   andon.r.emissiveIntensity = blinkR ? 2.4 : 0.05;
@@ -1713,9 +2294,14 @@ function frame() {
   const w = stageEl.clientWidth, h = stageEl.clientHeight;
   renderer.setViewport(0, 0, w, h); renderer.setScissorTest(false);
   updateTrail(S.running);
-  [lb1, lb2, lb3, lb4, lb5, lb6].forEach(s => s.visible = S.labels);
+  // In der Totalen wachsen die Beschriftungen mit dem Abstand: Schrift mindestens ca. 12 px hoch
+  const lblMin = 154 * 2 * Math.tan(camera.fov * DEG / 2) / h;
+  labels.forEach(l => {
+    const lw = Math.max(l.userData.w, lblMin * Math.min(9, camera.position.distanceTo(l.position)));
+    l.scale.set(lw, lw * 96 / 512, 1); l.visible = S.labels;
+  });
   renderer.render(scene, camera);
-  [lb1, lb2, lb3, lb4, lb5, lb6].forEach(s => s.visible = false);
+  labels.forEach(s => s.visible = false);
   trail.visible = false; trailPts.visible = false; aimLine.visible = false;
   renderer.setScissorTest(true);
   renderer.setScissor(10, 10, insetW, insetH); renderer.setViewport(10, 10, insetW, insetH);
